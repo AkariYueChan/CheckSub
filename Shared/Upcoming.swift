@@ -413,22 +413,32 @@ enum Upcoming {
 
     static func relative(_ days: Int) -> String {
         switch days {
-        case ...0: return "今天"
-        case 1: return "明天"
-        case 2: return "后天"
-        default: return "\(days) 天后"
+        case ...0: return "Today"
+        case 1: return "Tomorrow"
+        default: return "In \(days) days"
         }
     }
 
-    static func dateLabel(_ date: CivilDate) -> String { "\(date.month)月\(date.day)日" }
+    static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    static func monthName(_ month: Int) -> String { (1...12).contains(month) ? monthNames[month - 1] : "" }
+    static func shortMonthName(_ month: Int) -> String { (1...12).contains(month) ? shortMonthNames[month - 1] : "" }
+    /// Fixed English wording, independent of the system language: "Nov 27".
+    static func dateLabel(_ date: CivilDate) -> String { shortMonthName(date.month) + " " + String(date.day) }
+    /// Read-aloud date: "November 27".
+    static func spokenDate(_ date: CivilDate) -> String { monthName(date.month) + " " + String(date.day) }
+    /// "1 item", "0 items", "5 items".
+    static func itemCount(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }
+    /// Rows left out of a list: "3 more".
+    static func moreCount(_ count: Int) -> String { "\(count) more" }
 
     // MARK: widget wording
     // User-visible and spoken text of the widgets only. The app keeps its own renewal and expiry terms;
     // the event flags (renews, ends) and every date rule are unchanged.
 
-    static let chargeWord = "即将扣费"
-    static let expiryWord = "即将到期"
-    static let emptyText = "本月没有" + chargeWord + "或" + expiryWord
+    static let chargeWord = "Charges due"
+    static let expiryWord = "Expiring"
+    static let emptyText = "No charges due or expirations this month"
 
     /// Row label. A same-day charge and expiry is one row with both words.
     static func kindLabel(_ event: UpcomingEvent) -> String {
@@ -437,14 +447,14 @@ enum Upcoming {
 
     /// Read-aloud form of `kindLabel`: no middle dot, and the same-day case says so.
     static func spokenKind(_ event: UpcomingEvent) -> String {
-        event.renews && event.ends ? chargeWord + "，同日" + expiryWord : kindLabel(event)
+        event.renews && event.ends ? chargeWord + " and " + expiryWord.lowercased() + " the same day" : kindLabel(event)
     }
 
-    static func title(month: Int) -> String { "\(month) 月" + chargeWord + "与" + expiryWord }
+    static func title(month: Int) -> String { monthName(month) + " charges and expirations" }
 
     static func spokenEvent(_ event: UpcomingEvent, today: CivilDate) -> String {
-        [event.name, spokenKind(event), dateLabel(event.date), relative(days(from: today, to: event.date))]
-            .joined(separator: "，")
+        [event.name, spokenKind(event), spokenDate(event.date), relative(days(from: today, to: event.date)).lowercased()]
+            .joined(separator: ", ")
     }
 
     /// The earliest event: date, then name (case-insensitive), then id, the same order as the lists.
@@ -458,9 +468,9 @@ enum Upcoming {
     /// nil or empty events (not synced, nothing left) speak the title only; the status text speaks itself.
     static func spokenHeader(month: Int, events: [UpcomingEvent]?, today: CivilDate, hidden: Int = 0) -> String {
         guard let events, let first = nearest(events) else { return title(month: month) }
-        var parts = [title(month: month), "共 \(events.count) 项", "最近：" + spokenEvent(first, today: today)]
-        if hidden > 0 { parts.append("还有 \(hidden) 项未显示") }
-        return parts.joined(separator: "，")
+        var parts = [title(month: month), itemCount(events.count), "Nearest: " + spokenEvent(first, today: today)]
+        if hidden > 0 { parts.append(moreCount(hidden) + " not shown") }
+        return parts.joined(separator: ", ")
     }
 
     // MARK: timeline
@@ -534,11 +544,11 @@ extension Upcoming {
     }
 
     static func weekdayLabel(_ date: CivilDate) -> String {
-        ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.weekday]
+        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.weekday]
     }
 
-    /// For example "11月27日 周五".
-    static func groupTitle(_ date: CivilDate) -> String { dateLabel(date) + " " + weekdayLabel(date) }
+    /// For example "Fri, Nov 27".
+    static func groupTitle(_ date: CivilDate) -> String { weekdayLabel(date) + ", " + dateLabel(date) }
 
     /// Fits whole days into `lines` text lines: a day costs one heading line plus one line per event.
     /// A day that does not fully fit keeps its first events and ends the page. A day needs room for its heading

@@ -10,16 +10,16 @@ struct PaymentKindInfo: Identifiable {
 
 enum PaymentKinds {
     static let all: [PaymentKindInfo] = [
-        PaymentKindInfo(id: "bank_card", label: "银行卡", glyph: "卡"),
-        PaymentKindInfo(id: "alipay", label: "支付宝", glyph: "支"),
-        PaymentKindInfo(id: "wechat_pay", label: "微信支付", glyph: "微"),
-        PaymentKindInfo(id: "gift_card", label: "礼品卡", glyph: "礼"),
+        PaymentKindInfo(id: "bank_card", label: "Bank Card", glyph: "B"),
+        PaymentKindInfo(id: "alipay", label: "Alipay", glyph: "A"),
+        PaymentKindInfo(id: "wechat_pay", label: "WeChat Pay", glyph: "W"),
+        PaymentKindInfo(id: "gift_card", label: "Gift Card", glyph: "G"),
         PaymentKindInfo(id: "apple_pay", label: "Apple Pay", glyph: "Pay"),
         PaymentKindInfo(id: "paypal", label: "PayPal", glyph: "P"),
     ]
 
     static func info(_ kind: String) -> PaymentKindInfo {
-        all.first { $0.id == kind } ?? PaymentKindInfo(id: kind, label: "付款方式", glyph: "付")
+        all.first { $0.id == kind } ?? PaymentKindInfo(id: kind, label: "Payment Method", glyph: "$")
     }
 }
 
@@ -28,17 +28,17 @@ enum PaymentText {
         method.label.isEmpty ? PaymentKinds.info(method.kind).label : method.label
     }
 
-    /// 统一的卡组织名称：别名或缩写（如 cup、万事达）也会显示成明确的卡组织。
+    /// Unified card network name: aliases or abbreviations (such as cup or the Chinese Mastercard name) also display as a clear network name.
     static func network(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return CardNetworkMark.displayName(trimmed) ?? trimmed
+        return trimmed == "其他" ? "Other" : (CardNetworkMark.displayName(trimmed) ?? trimmed)
     }
 
     static func details(_ method: Payment) -> [String] {
         var parts: [String] = []
         if !method.label.isEmpty { parts.append(PaymentKinds.info(method.kind).label) }
         if !method.network.isEmpty { parts.append(network(method.network)) }
-        if !method.last4.isEmpty { parts.append("尾号 " + method.last4) }
+        if !method.last4.isEmpty { parts.append("Ending in " + method.last4) }
         return parts
     }
 }
@@ -46,7 +46,7 @@ enum PaymentText {
 enum EditorFailure {
     static func text(_ error: Error) -> String {
         let text = error.localizedDescription
-        return text.isEmpty ? "操作未完成，请重试。" : text
+        return text.isEmpty ? "Something went wrong. Please try again." : text
     }
 }
 
@@ -58,15 +58,15 @@ enum EditorKeyboard { case decimal, number }
 enum EditorText {
     static var rowHint: String {
         #if os(macOS)
-        return "点按一项即可修改；右键可删除。正在使用的付款方式不能删除。"
+        return "Click an item to edit it; right-click to delete. A payment method that’s in use can’t be deleted."
         #else
-        return "点按一项即可修改；左滑或长按可删除。正在使用的付款方式不能删除。"
+        return "Tap an item to edit it; swipe left or long-press to delete. A payment method that’s in use can’t be deleted."
         #endif
     }
 }
 
 extension Color {
-    /// 错误文字：macOS 用随深浅外观自适应的可读红，iOS 保持系统红。
+    /// Error text: macOS uses a readable red that adapts to light and dark appearance; iOS keeps the system red.
     static var editorError: Color {
         #if os(macOS)
         return Color.adaptive(light: (0.70, 0.08, 0.14), dark: (1.0, 0.60, 0.58))
@@ -75,7 +75,7 @@ extension Color {
         #endif
     }
 
-    /// 选中勾选的圆底：macOS 深浅外观下都与白色对勾保持对比，iOS 保持 indigo。
+    /// Checkmark disc: on macOS it contrasts with the white checkmark in light and dark appearance; iOS keeps indigo.
     static var editorCheckFill: Color {
         #if os(macOS)
         return Color.adaptive(light: (0.30, 0.27, 0.80), dark: (0.45, 0.44, 0.95))
@@ -294,7 +294,7 @@ extension View {
         #endif
     }
 
-    /// macOS 对话框按钮：主按钮实心高对比，次按钮描边高对比；iOS 不变。
+    /// macOS dialog buttons: the primary button is solid and high-contrast, the secondary is outlined and high-contrast; iOS is unchanged.
     @ViewBuilder func macDialogButton(primary: Bool) -> some View {
         #if os(macOS)
         buttonStyle(MacDialogButtonStyle(primary: primary))
@@ -303,7 +303,7 @@ extension View {
         #endif
     }
 
-    /// 放在实心强调色按钮里的转圈：始终按深色外观绘制成白色。
+    /// Spinner placed in a solid accent button: always drawn white using the dark appearance.
     @ViewBuilder func macOnPrimary() -> some View {
         #if os(macOS)
         environment(\.colorScheme, .dark)
@@ -312,7 +312,7 @@ extension View {
         #endif
     }
 
-    /// 订阅「付款类型」二选一：macOS 用横向单选组（正文色文字加圆形单选标记，对比度高于系统分段选中段）；iOS 保持分段控件。
+    /// Two-way choice for the subscription payment type: macOS uses a horizontal radio group (body-colour text with a round radio marker, higher contrast than the system segmented selection); iOS keeps the segmented control.
     @ViewBuilder func billingModePickerStyle() -> some View {
         #if os(macOS)
         pickerStyle(.radioGroup).horizontalRadioGroupLayout()
@@ -461,19 +461,19 @@ struct PaymentManager: View {
     var body: some View {
         NavigationStack {
             List { managerRows }
-                .navigationTitle("付款方式")
+                .navigationTitle("Payment Methods")
                 .inlineTitleBar()
                 .paymentListFrame(rows: store.dashboard?.payment_methods.count ?? 0)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("完成") { dismiss() }.macDialogButton(primary: false).macShortcut(.cancelAction).accessibilityIdentifier("payment.done")
+                        Button("Done") { dismiss() }.macDialogButton(primary: false).macShortcut(.cancelAction).accessibilityIdentifier("payment.done")
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button { formTarget = PaymentFormTarget(method: nil) } label: {
                             #if os(macOS)
-                            Text("新建付款方式")
+                            Text("Add Payment Method")
                             #else
-                            Label("新建付款方式", systemImage: "plus")
+                            Label("Add Payment Method", systemImage: "plus")
                             #endif
                         }
                         .macDialogButton(primary: true)
@@ -483,18 +483,18 @@ struct PaymentManager: View {
                 }
                 .sheet(item: $formTarget) { target in
                     PaymentMethodForm(method: target.method) { _ in
-                        notice = target.method == nil ? "已新建付款方式。" : "已更新付款方式。"
+                        notice = target.method == nil ? "Payment method added." : "Payment method updated."
                         noticeIsError = false
                     }
                     .environmentObject(store)
                 }
-                .alert("删除付款方式？",
+                .alert("Delete Payment Method?",
                        isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                        presenting: pendingDelete) { method in
-                    Button("保留", role: .cancel) { }
-                    Button("确认删除", role: .destructive) { Task { await delete(method) } }
+                    Button("Cancel", role: .cancel) { }
+                    Button("Delete", role: .destructive) { Task { await delete(method) } }
                 } message: { method in
-                    Text("将删除「\(PaymentText.title(method))」。目前没有订阅使用它，删除后无法撤销。")
+                    Text("This will delete “\(PaymentText.title(method))”. No subscriptions use it, and this can’t be undone.")
                 }
         }
     }
@@ -510,7 +510,7 @@ struct PaymentManager: View {
         }
         if store.demo {
             Section {
-                Label("示例账本为只读，无法修改付款方式。", systemImage: "lock.fill")
+                Label("The sample ledger is read-only, so payment methods can’t be changed.", systemImage: "lock.fill")
                     .font(PanelFont.detail).foregroundStyle(.secondary)
             }
         }
@@ -519,11 +519,11 @@ struct PaymentManager: View {
             Section {
                 VStack(spacing: 10) {
                     Image(systemName: "creditcard").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("还没有付款方式").font(.headline)
-                    Text("新建一张银行卡、支付宝或 PayPal，订阅表单里就能直接选用。")
+                    Text("No Payment Methods Yet").font(.headline)
+                    Text("Add a bank card, Alipay, or PayPal to pick it straight from the subscription form.")
                         .font(PanelFont.detail).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button { formTarget = PaymentFormTarget(method: nil) } label: {
-                        Text("新建付款方式")
+                        Text("Add Payment Method")
                     }
                     #if os(macOS)
                     .macDialogButton(primary: true)
@@ -558,11 +558,11 @@ struct PaymentManager: View {
                     if !details.isEmpty {
                         Text(details.joined(separator: " · ")).font(PanelFont.rowDetail).foregroundStyle(.secondary)
                     }
-                    Text(used > 0 ? "正被 \(used) 个订阅使用" : "暂未被订阅使用")
+                    Text(used > 0 ? (used == 1 ? "Used by 1 subscription" : "Used by \(used) subscriptions") : "Not used by any subscription")
                         .font(PanelFont.usageFont)
                         .foregroundStyle(PanelFont.usageColor(used))
                     if !method.notes.isEmpty {
-                        Text("备注：" + method.notes).font(PanelFont.usageFont).foregroundStyle(.secondary)
+                        Text("Notes: " + method.notes).font(PanelFont.usageFont).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -581,13 +581,13 @@ struct PaymentManager: View {
                     .buttonStyle(.plain)
                     #endif
                     .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { askDelete(method) } label: { Label("删除", systemImage: "trash") }
+                        Button(role: .destructive) { askDelete(method) } label: { Label("Delete", systemImage: "trash") }
                     }
                     .contextMenu {
-                        Button { formTarget = PaymentFormTarget(method: method) } label: { Label("修改付款方式…", systemImage: "pencil") }
-                        Button(role: .destructive) { askDelete(method) } label: { Label("删除付款方式…", systemImage: "trash") }
+                        Button { formTarget = PaymentFormTarget(method: method) } label: { Label("Edit Payment Method…", systemImage: "pencil") }
+                        Button(role: .destructive) { askDelete(method) } label: { Label("Delete Payment Method…", systemImage: "trash") }
                     }
-                    .accessibilityAction(named: "删除") { askDelete(method) }
+                    .accessibilityAction(named: "Delete") { askDelete(method) }
             }
         }
         .accessibilityIdentifier("payment.row.\(method.id)")
@@ -602,7 +602,7 @@ struct PaymentManager: View {
         guard !store.demo, !busy else { return }
         let used = usage(method)
         if used > 0 {
-            notice = "「\(PaymentText.title(method))」正被 \(used) 个订阅使用。先在这些订阅里改用其他付款方式，才能删除。"
+            notice = (used == 1 ? "“\(PaymentText.title(method))” is used by 1 subscription. Switch it to another payment method first, then delete." : "“\(PaymentText.title(method))” is used by \(used) subscriptions. Switch them to another payment method first, then delete.")
             noticeIsError = true
             return
         }
@@ -615,10 +615,10 @@ struct PaymentManager: View {
         defer { busy = false }
         do {
             _ = try await store.mutate("DELETE", "/api/payment-methods/\(method.id)", ["version": method.version])
-            notice = "已删除「\(PaymentText.title(method))」。"
+            notice = "Deleted “\(PaymentText.title(method))”."
             noticeIsError = false
         } catch {
-            notice = EditorFailure.text(error) + " 数据已重新载入，可再试一次。"
+            notice = EditorFailure.text(error) + " The data was reloaded, so you can try again."
             noticeIsError = true
             await store.refresh()
         }
@@ -642,6 +642,7 @@ struct PaymentMethodForm: View {
     @State private var notes: String
     @State private var errors: [PaymentField: String] = [:]
     @State private var banner: String?
+    @State private var scrollRequest: PaymentField?
     @State private var submitting = false
     @State private var version: Int
     @FocusState private var focus: PaymentField?
@@ -660,19 +661,35 @@ struct PaymentMethodForm: View {
 
     var body: some View {
         NavigationStack {
-            Form { formFields }
-                .editorFormStyle()
-                .keyboardDismissal()
-                .navigationTitle(method == nil ? "新建付款方式" : "修改付款方式")
-                .inlineTitleBar()
-                .toolbar { formToolbar }
-                .interactiveDismissDisabled(submitting)
-                .background { returnSaveButton }
+            ScrollViewReader { proxy in
+                Form { formFields }
+                    .editorFormStyle()
+                    .keyboardDismissal()
+                    .navigationTitle(method == nil ? "Add Payment Method" : "Edit Payment Method")
+                    .inlineTitleBar()
+                    .toolbar { formToolbar }
+                    .interactiveDismissDisabled(submitting)
+                    .background { returnSaveButton }
+                    .onChange(of: scrollRequest) { _, target in
+                        guard let target else { return }
+                        scrollRequest = nil
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 80_000_000)
+                            withAnimation { proxy.scrollTo(target, anchor: .center) }
+                        }
+                    }
+            }
         }
     }
 
     private var isCard: Bool { kind == "bank_card" }
-    private let networks = ["银联", "VISA", "Mastercard", "Amex", "JCB", "其他"]
+    private let networks = ["银联", "VISA", "Mastercard", "Amex", "JCB", "其他"] // raw keys stay as stored (ids payment.network.银联 / .其他); visible titles are English
+    private var networkField: Binding<String> {
+        Binding(get: { network == "银联" ? "UnionPay" : (network == "其他" ? "Other" : network) }, set: { network = $0 })
+    }
+    private func chipTitle(_ key: String) -> String {
+        key == "银联" ? "UnionPay" : (key == "其他" ? "Other" : key)
+    }
 
     private var chipMark: CGSize {
         return CGSize(width: 30, height: 20)
@@ -697,7 +714,7 @@ struct PaymentMethodForm: View {
     /// iOS: a list of rows with a checkmark. macOS: a grid of labelled payment cards that fits a desktop sheet.
     @ViewBuilder private var kindPicker: some View {
         #if os(macOS)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 3), spacing: 8) {
             ForEach(PaymentKinds.all) { item in
                 let selected = kind == item.id
                 Button {
@@ -705,21 +722,21 @@ struct PaymentMethodForm: View {
                     focus = nil
                     recheck(.network)
                 } label: {
-                    VStack(spacing: 6) {
-                        PaymentIconView(kind: item.id, network: network, size: 30)
+                    HStack(spacing: 6) {
+                        PaymentIconView(kind: item.id, network: network, size: 22)
                         Text(item.label)
                             .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                            .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.9)
+                            .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .padding(.horizontal, 8)
                     .overlay(alignment: .topTrailing) {
                         if selected {
                             Image(systemName: "checkmark.circle.fill")
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(Color.white, Color.editorCheckFill)
-                                .font(.system(size: 16))
-                                .padding(5)
+                                .font(.system(size: 14))
+                                .offset(x: 4, y: -4)
                         }
                     }
                 }
@@ -729,7 +746,7 @@ struct PaymentMethodForm: View {
                 .accessibilityIdentifier("payment.kind.\(item.id)")
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6).padding(.horizontal, 2)
         #else
         ForEach(PaymentKinds.all) { item in
             Button {
@@ -754,26 +771,26 @@ struct PaymentMethodForm: View {
     private func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func length(_ text: String) -> Int { text.unicodeScalars.count }
 
-    /// 单个字段当前的本地校验结果；提交与编辑后复核共用，保证两处判断一致。
+    /// Current local validation result for a single field; shared by submit and post-edit rechecks so both agree.
     private func problem(_ field: PaymentField) -> String? {
         switch field {
         case .label:
-            return length(clean(label)) > 60 ? "名称最多 60 字。" : nil
+            return length(clean(label)) > 60 ? "Name can be up to 60 characters." : nil
         case .network:
             let net = clean(network)
-            if isCard && net.isEmpty { return "银行卡请填写卡组织，例如 银联 或 VISA。" }
-            return length(net) > 40 ? "卡组织最多 40 字。" : nil
+            if isCard && net.isEmpty { return "Enter the card network for a bank card, for example UnionPay or VISA." }
+            return length(net) > 40 ? "Card network can be up to 40 characters." : nil
         case .last4:
             let tail = asciiDigits(clean(last4))
             if tail.isEmpty { return nil }
             let valid = tail.count == 4 && tail.allSatisfy { $0 >= "0" && $0 <= "9" }
-            return valid ? nil : "尾号需为 4 位数字，或留空。"
+            return valid ? nil : "Enter exactly 4 digits, or leave this blank."
         case .notes:
-            return length(clean(notes)) > 300 ? "备注最多 300 字。" : nil
+            return length(clean(notes)) > 300 ? "Notes can be up to 300 characters." : nil
         }
     }
 
-    /// 编辑后只复核已经标红的字段：仍然无效就保持标红，真正改对了才清除；没出过错的字段不提前报错。
+    /// After an edit, recheck only fields already flagged: keep the flag while still invalid and clear it only once fixed; fields that never errored are not flagged early.
     private func recheck(_ field: PaymentField) {
         guard errors[field] != nil else { return }
         errors[field] = problem(field)
@@ -811,7 +828,7 @@ struct PaymentMethodForm: View {
     @ViewBuilder private var formFields: some View {
         if !errors.isEmpty {
             Section {
-                Label("有 \(errors.count) 处需要修改，请查看标红的字段。", systemImage: "exclamationmark.triangle.fill")
+                Label(errors.count == 1 ? "1 field needs attention. Check the highlighted field." : "\(errors.count) fields need attention. Check the highlighted fields.", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline).macFont(13, .medium)
                     .foregroundStyle(Color.editorError)
                     .accessibilityIdentifier("payment.validation")
@@ -825,7 +842,7 @@ struct PaymentMethodForm: View {
                         .foregroundStyle(Color.editorError)
                         .accessibilityIdentifier("payment.error")
                     HStack(spacing: 10) {
-                        Button(method == nil ? "重试保存" : "按最新版本再试") { Task { await submit() } }
+                        Button(method == nil ? "Retry Saving" : "Retry with Latest Version") { Task { await submit() } }
                             #if os(macOS)
                             .macDialogButton(primary: true)
                             #else
@@ -833,7 +850,7 @@ struct PaymentMethodForm: View {
                             #endif
                             .disabled(submitting)
                             .accessibilityIdentifier("payment.error.retry")
-                        Button("关闭提示") { self.banner = nil }
+                        Button("Dismiss") { self.banner = nil }
                             #if os(macOS)
                             .macDialogButton(primary: false)
                             #else
@@ -847,27 +864,28 @@ struct PaymentMethodForm: View {
         Section {
             kindPicker
         } header: {
-            Text("类型")
+            Text("Type")
         }
 
         Section {
-            EditorTextField("如：招行信用卡、家庭 Apple 礼品卡", text: $label)
+            EditorTextField("e.g. Everyday Visa, Family Apple Gift Card", text: $label)
                 .focused($focus, equals: .label)
                 .submitLabel(.done)
                 .onSubmit { focus = nil }
                 .onChange(of: label) { _, _ in recheck(.label) }
                 .accessibilityIdentifier("payment.label")
+                .id(PaymentField.label)
             fieldError(.label)
         } header: {
-            Text("自定义名称（可选）")
+            Text("Custom Name (Optional)")
         } footer: {
-            formNote("留空时显示类型名称。")
+            formNote("Leave blank to show the type name.")
         }
 
         Section {
             HStack(spacing: 10) {
                 if isCard { CardNetworkMark(network: network).frame(width: 48, height: 30) }
-                EditorTextField(isCard ? "如：银联、VISA" : "如：VISA、余额", text: $network)
+                EditorTextField(isCard ? "e.g. UnionPay, VISA" : "e.g. VISA, Balance", text: networkField)
                     .focused($focus, equals: .network)
                     .autocorrectionDisabled()
                     .onChange(of: network) { _, _ in recheck(.network) }
@@ -875,7 +893,7 @@ struct PaymentMethodForm: View {
             }
             PaymentChipGrid {
                     ForEach(networks, id: \.self) { name in
-                        let selected = clean(network) == name
+                        let selected = clean(network) == name || clean(network) == chipTitle(name)
                         Button {
                             network = selected ? "" : name
                             recheck(.network)
@@ -890,7 +908,7 @@ struct PaymentMethodForm: View {
                                 } else {
                                     CardNetworkMark(network: name).frame(width: chipMark.width, height: chipMark.height)
                                 }
-                                Text(name).font(PanelFont.chip.weight(selected ? .semibold : .medium)).foregroundStyle(.primary).lineLimit(1)
+                                Text(chipTitle(name)).font(PanelFont.chip.weight(selected ? .semibold : .medium)).foregroundStyle(.primary).lineLimit(1)
                                 if selected {
                                     Image(systemName: "checkmark.circle.fill")
                                         .symbolRenderingMode(.palette)
@@ -914,15 +932,16 @@ struct PaymentMethodForm: View {
                         .accessibilityIdentifier("payment.network.\(name)")
                     }
             }
+            .id(PaymentField.network)
             fieldError(.network)
         } header: {
-            Text(isCard ? "卡组织" : (kind == "apple_pay" ? "Apple Pay 付款卡（可选）" : "卡组织或渠道（可选）"))
+            Text(isCard ? "Card Network" : (kind == "apple_pay" ? "Apple Pay Card (Optional)" : "Card Network or Channel (Optional)"))
         } footer: {
-            formNote(isCard ? "银行卡必填，可直接点选或自行填写。" : "可选，可填绑定卡的卡组织。")
+            formNote(isCard ? "Required for bank cards. Pick one or type your own." : "Optional. You can enter the network of the linked card.")
         }
 
         Section {
-            EditorTextField("如 1234", text: $last4)
+            EditorTextField("e.g. 1234", text: $last4)
                 .editorKeyboard(.number)
                 .focused($focus, equals: .last4)
                 .onChange(of: last4) { _, value in
@@ -931,29 +950,31 @@ struct PaymentMethodForm: View {
                     recheck(.last4)
                 }
                 .accessibilityIdentifier("payment.last4")
+                .id(PaymentField.last4)
             fieldError(.last4)
         } header: {
-            Text("卡号尾号（可选）")
+            Text("Last 4 Digits (Optional)")
         } footer: {
-            formNote("4 位数字。")
+            formNote("4 digits.")
         }
 
         Section {
-            EditorTextField("实际扣款的卡种及尾号，如：PayPal 绑定 VISA 尾号 8812", text: $notes, axis: .vertical)
+            EditorTextField("The card actually charged, e.g. PayPal linked to VISA ending 8812", text: $notes, axis: .vertical)
                 .lineLimit(3...6)
                 .focused($focus, equals: .notes)
                 .onChange(of: notes) { _, _ in recheck(.notes) }
                 .accessibilityIdentifier("payment.notes")
+                .id(PaymentField.notes)
             fieldError(.notes)
         } header: {
-            Text("备注（可选）")
+            Text("Notes (Optional)")
         } footer: {
-            formNote("钱包或 PayPal 可在这里记下实际扣款的卡。")
+            formNote("For wallets or PayPal, note which card is actually charged.")
         }
     }
 
-    /// macOS：点选类型、卡组织后焦点不在文本框里，系统默认按钮的回车可能没到保存钮，这里补一个隐藏的回车入口。
-    /// 文本框聚焦时禁用，所以输入和多行备注里的回车保持标准行为；Esc 仍由取消钮的 cancelAction 处理。
+    /// macOS: after picking a type or card network, focus is outside any text field and Return may not reach the default Save button, so a hidden Return entry point is added here.
+    /// Disabled while a text field is focused, so Return keeps its standard behavior in inputs and multi-line notes; Esc is still handled by the Cancel button’s cancelAction.
     @ViewBuilder private var returnSaveButton: some View {
         #if os(macOS)
         Button("") { Task { await submit() } }
@@ -969,7 +990,7 @@ struct PaymentMethodForm: View {
 
     @ToolbarContentBuilder private var formToolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("取消") { dismiss() }
+            Button("Cancel") { dismiss() }
                 .macDialogButton(primary: false)
                 .disabled(submitting)
                 .accessibilityIdentifier("payment.form.cancel")
@@ -979,18 +1000,18 @@ struct PaymentMethodForm: View {
             Button {
                 Task { await submit() }
             } label: {
-                if submitting { EditorSpinner().macOnPrimary() } else { Text("保存").fontWeight(.semibold) }
+                if submitting { EditorSpinner().macOnPrimary() } else { Text("Save").fontWeight(.semibold) }
             }
             .macDialogButton(primary: true)
             .disabled(submitting || store.demo)
-            .accessibilityLabel("保存")
+            .accessibilityLabel("Save")
             .accessibilityIdentifier("payment.form.save")
             .macShortcut(.defaultAction)
         }
         #if os(iOS)
         ToolbarItemGroup(placement: .keyboard) {
             Spacer()
-            Button("完成") { focus = nil }.accessibilityIdentifier("payment.keyboard.done")
+            Button("Done") { focus = nil }.accessibilityIdentifier("payment.keyboard.done")
         }
         #endif
     }
@@ -1007,7 +1028,12 @@ struct PaymentMethodForm: View {
         for field in [PaymentField.label, .network, .last4, .notes] {
             if let text = problem(field) { errors[field] = text }
         }
-        if !errors.isEmpty { return }
+        if !errors.isEmpty {
+            #if os(macOS)
+            scrollRequest = [PaymentField.label, .network, .last4, .notes].first { errors[$0] != nil }
+            #endif
+            return
+        }
         var payload: [String: Any] = ["kind": kind, "label": name, "network": net, "last4": tail, "notes": note]
         submitting = true
         defer { submitting = false }
@@ -1031,7 +1057,7 @@ struct PaymentMethodForm: View {
                 if let latest = store.dashboard?.payment_methods.first(where: { $0.id == method.id }) {
                     version = latest.version
                 } else {
-                    banner = (banner ?? "") + " 该付款方式可能已在别处删除，请关闭后查看列表。"
+                    banner = (banner ?? "") + " This payment method may have been deleted elsewhere. Close this form and check the list."
                 }
             }
         }

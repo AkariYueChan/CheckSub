@@ -18,8 +18,8 @@ struct UpcomingWidget: Widget {
         StaticConfiguration(kind: WidgetSnapshot.kind, provider: UpcomingProvider()) { entry in
             UpcomingView(entry: entry)
         }
-        .configurationDisplayName("本月即将扣费")
-        .description("本月从今天起即将扣费和即将到期的订阅，不含金额。")
+        .configurationDisplayName("Upcoming Subscriptions")
+        .description("Subscriptions with charges due or expirations from today to the end of this month. Amounts are never shown.")
         .supportedFamilies([.systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -85,9 +85,9 @@ enum UpcomingSamples {
 
     static func events(today: CivilDate) -> [UpcomingEvent] {
         let rows: [(String, Int, Bool, Bool)] = [
-            ("视频会员", 0, true, false), ("云存储 2TB", 1, true, false),
-            ("音乐家庭版", 4, true, true), ("词典 App", 4, true, false), ("健身课程包", 9, false, true),
-            ("新闻订阅", 12, true, false), ("播客会员", 12, true, false),
+            ("Video Plus", 0, true, false), ("Cloud Storage 2TB", 1, true, false),
+            ("Dictionary App", 4, true, false), ("Music Family", 4, true, true), ("Fitness Course Pack", 9, false, true),
+            ("News Digest", 12, true, false), ("Podcast Plus", 12, true, false),
         ]
         let last = today.lastDayOfMonth
         return rows.enumerated().map { index, row in
@@ -102,7 +102,7 @@ enum UpcomingSamples {
 enum UpcomingCopy {
     /// The file may be absent or macOS may have denied this extension access.
     static func notSynced(downloads: Bool = WidgetSnapshot.usesDownloadsFolder) -> String {
-        downloads ? "在 CheckSub「账本 → 桌面小组件」检查共享" : "打开 CheckSub 后显示"
+        downloads ? "Check sharing in CheckSub: Ledger → Desktop Widget" : "Open CheckSub to load your subscriptions"
     }
 }
 
@@ -123,9 +123,9 @@ private enum Scale {
     static func day(_ today: Bool) -> Font { .system(size: 12, weight: today ? .bold : .semibold) }
     static var dayHeading: Font { .system(size: 13, weight: .bold) }
     static var dayDate: Font { .system(size: 12, weight: .medium) }
-    /// Leading column of a medium row: today/tomorrow word, otherwise the day of month. It replaces the old
+    /// Leading column of a medium row: today/tomorrow word, otherwise weekday and day of month. It replaces the old
     /// relative-day column plus the trailing date column, so the name column gets that width back.
-    static let leadWidth: CGFloat = 34
+    static let leadWidth: CGFloat = 54
     static let rowPad: CGFloat = 2
     static let mediumSide: CGFloat = 16
     static let mediumTop: CGFloat = 10
@@ -142,7 +142,7 @@ private enum Scale {
     static func day(_ today: Bool) -> Font { .caption.weight(today ? .bold : .semibold) }
     static var dayHeading: Font { .caption.weight(.bold) }
     static var dayDate: Font { .caption }
-    static let leadWidth: CGFloat = 34
+    static let leadWidth: CGFloat = 54
     static let rowPad: CGFloat = 2
     static let mediumSide: CGFloat = 15
     static let mediumTop: CGFloat = 10
@@ -254,8 +254,9 @@ struct UpcomingContent: View {
     private func header(trailing: String?, hidden: Int = 0) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             #if os(macOS)
-            Text("\(entry.today.month) 月")
+            Text(Upcoming.monthName(entry.today.month))
                 .font(Scale.title)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .widgetAccentable()
             Label(Upcoming.chargeWord, systemImage: "arrow.triangle.2.circlepath")
@@ -322,7 +323,7 @@ struct UpcomingContent: View {
         let shown = Array(events.prefix(rows))
         let hidden = events.count - shown.count
         return VStack(alignment: .leading, spacing: 4) {
-            header(trailing: hidden > 0 ? "还有 \(hidden) 项" : "\(events.count) 项", hidden: hidden)
+            header(trailing: hidden > 0 ? Upcoming.moreCount(hidden) : Upcoming.itemCount(events.count), hidden: hidden)
             VStack(alignment: .leading, spacing: 1.5) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, event in
                     Row(event: event, today: entry.today, palette: palette, fullColor: fullColor,
@@ -345,8 +346,8 @@ private struct Row: View {
     /// Mac: only the first row of a day shows the date column; later rows of that day keep it empty so names stay aligned.
     var showLead = true
     private var days: Int { Upcoming.days(from: today, to: event.date) }
-    /// "今天"/"明天" for the next two days, then just the day of month; the full relative wording and date stay in the spoken label.
-    private var lead: String { days <= 1 ? Upcoming.relative(days) : "\(event.date.day)日" }
+    /// "Today"/"Tomorrow" for the next two days, then weekday and day of month ("Fri 27"); the full wording stays in the spoken label.
+    private var lead: String { days <= 1 ? Upcoming.relative(days) : Upcoming.weekdayLabel(event.date) + " " + String(event.date.day) }
     private var tint: Color { event.ends ? palette.expiry : palette.accent }
 
     var body: some View {
@@ -364,6 +365,7 @@ private struct Row: View {
             Text(showLead ? lead : " ")
                 .font(Scale.day(days == 0))
                 .monospacedDigit()
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(fullColor && days <= 1 ? palette.accent : .primary)
                 .widgetAccentable()
                 .padding(.horizontal, showLead && days == 0 ? 4 : 0)
@@ -395,6 +397,7 @@ private struct Row: View {
             Text(lead)
                 .font(Scale.day(days == 0))
                 .monospacedDigit()
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(fullColor && days <= 1 ? palette.accent : .primary)
                 .widgetAccentable()
                 .frame(width: Scale.leadWidth, alignment: .leading)
@@ -523,18 +526,14 @@ private struct LargeUpcoming: View {
     /// Mac wording separates the true total from the other counts.
     private func totalText(_ count: Int) -> String {
         #if os(macOS)
-        return "共 \(count) 项"
+        return "\(count) total"
         #else
-        return "\(count) 项"
+        return Upcoming.itemCount(count)
         #endif
     }
 
     private var soonTitle: String {
-        #if os(macOS)
-        return "\(Upcoming.soonDays) 天内事项"
-        #else
-        return "\(Upcoming.soonDays) 天内"
-        #endif
+        "Next \(Upcoming.soonDays) days"
     }
 
     private func shell<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -548,7 +547,7 @@ private struct LargeUpcoming: View {
     private func page(_ total: Int, groups: [DayGroup], summary: UpcomingSummary?, lines: Int) -> some View {
         let page = Upcoming.pageGroups(groups, lines: lines)
         return VStack(alignment: .leading, spacing: 8) {
-            header(trailing: page.hidden > 0 ? "还有 \(page.hidden) 项" : totalText(total), more: page.hidden > 0, hidden: page.hidden)
+            header(trailing: page.hidden > 0 ? Upcoming.moreCount(page.hidden) : totalText(total), more: page.hidden > 0, hidden: page.hidden)
             if let summary { strip(summary) }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(page.groups) { group in
@@ -572,6 +571,7 @@ private struct LargeUpcoming: View {
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .widgetAccentable()
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
             if let trailing {
@@ -604,6 +604,7 @@ private struct LargeUpcoming: View {
         VStack(alignment: .leading, spacing: 1) {
             Label(title, systemImage: symbol)
                 .labelStyle(KindLabelStyle())
+                .minimumScaleFactor(0.75)
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? tint : .secondary)
                 .widgetAccentable(accentable)
@@ -621,7 +622,7 @@ private struct LargeUpcoming: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) \(value) 项")
+        .accessibilityLabel("\(title), \(Upcoming.itemCount(value))")
     }
 
     private func dayHeading(_ date: CivilDate) -> some View {
@@ -723,20 +724,20 @@ private enum PreviewData {
     }
     static var overflow: [UpcomingEvent] {
         (0..<7).map { index in
-            UpcomingEvent(subscriptionID: -100 - index, name: "一个名称很长很长、需要在小组件里截断的订阅 \(index + 1)",
+            UpcomingEvent(subscriptionID: -100 - index, name: "A very long subscription name that has to truncate in the widget \(index + 1)",
                           date: today, renews: index % 3 != 2, ends: index % 3 != 0)
         }
     }
     static var spread: [UpcomingEvent] {
         (1...10).map { index in
-            UpcomingEvent(subscriptionID: -200 - index, name: "订阅 \(index)",
+            UpcomingEvent(subscriptionID: -200 - index, name: "Subscription \(index)",
                           date: min(today.adding(days: index) ?? today, today.lastDayOfMonth),
                           renews: index % 4 != 0, ends: index % 4 == 0)
         }
     }
 }
 
-#Preview("样例", as: .systemMedium) {
+#Preview("Sample", as: .systemMedium) {
     UpcomingWidget()
 } timeline: {
     UpcomingSamples.entry(now: PreviewData.now)
@@ -745,7 +746,7 @@ private enum PreviewData {
     PreviewData.entry(nil)
 }
 
-#Preview("大号", as: .systemLarge) {
+#Preview("Large", as: .systemLarge) {
     UpcomingWidget()
 } timeline: {
     UpcomingSamples.entry(now: PreviewData.now)

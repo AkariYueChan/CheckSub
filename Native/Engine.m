@@ -47,7 +47,7 @@ static NSError *pythonError(void) {
     PyObject *exception = PyErr_GetRaisedException();
     PyObject *description = exception ? PyObject_Str(exception) : NULL;
     const char *message = description ? PyUnicode_AsUTF8(description) : NULL;
-    NSError *result = engineError(message ? @(message) : @"无法打开本机账本。");
+    NSError *result = engineError(message ? @(message) : @"Couldn't open the local ledger.");
     Py_XDECREF(description);
     Py_XDECREF(exception);
     return result;
@@ -72,13 +72,13 @@ static NSError *pythonError(void) {
         config.use_system_logger = 1;
 #endif
         if (PyImport_AppendInittab("checksub_network", openNetwork) < 0) {
-            failure = engineError(@"无法初始化汇率模块。");
+            failure = engineError(@"Couldn't initialize the exchange-rate module.");
         } else if (!PyStatus_Exception(status)) {
             NSString *home = [resources stringByAppendingPathComponent:@"python"];
             status = PyConfig_SetBytesString(&config, &config.home, home.fileSystemRepresentation);
             if (!PyStatus_Exception(status)) status = Py_InitializeFromConfig(&config);
         }
-        if (PyStatus_Exception(status)) failure = engineError(status.err_msg ? @(status.err_msg) : @"运行库启动失败。");
+        if (PyStatus_Exception(status)) failure = engineError(status.err_msg ? @(status.err_msg) : @"The runtime failed to start.");
         PyConfig_Clear(&config);
         if (failure) return;
         PyObject *app = PyUnicode_DecodeFSDefault([resources stringByAppendingPathComponent:@"App"].fileSystemRepresentation);

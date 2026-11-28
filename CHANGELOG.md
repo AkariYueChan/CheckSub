@@ -1,4 +1,10 @@
-# 修改日志
+# Changelog
+
+## 1.2.0 · 2026-11-29 · Build 13
+
+- English interface for the Mac app, calendar events, payment methods, and desktop widgets. Existing ledger data and SQL backups retain their original text and identifiers.
+- The month toolbar wraps on narrow windows. Subscription cards wrap payment details, filter labels are clickable, and payment-method tiles leave room for longer names.
+- English documentation, interactive browser demo, and five screenshots from the Mac app.
 
 ## 1.1.0 · 2026-11-29 · Build 12
 

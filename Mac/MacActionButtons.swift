@@ -301,8 +301,10 @@ struct MacMenuSurface: ViewModifier {
     }
 }
 
-/// 原生菜单选择：外面保留「分类」这类标签，菜单本体用 MacMenuSurface。
-/// Menu 里放 inline Picker，选中项的对勾、键盘导航和 VoiceOver 都由系统提供。
+/// Native menu picker. The whole row (title, gap and value) is the Menu label, so a click anywhere on it
+/// opens the menu; only the value is drawn with MacMenuSurface. The label collapses to one accessibility
+/// element, while the menu's own items stay untouched. The inline Picker inside the Menu provides the
+/// checkmark, keyboard navigation and VoiceOver.
 struct MacMenuPicker<Value: Hashable, Content: View>: View {
     let title: String
     let valueText: String
@@ -311,13 +313,15 @@ struct MacMenuPicker<Value: Hashable, Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title).foregroundStyle(.secondary).accessibilityHidden(true)
-            Menu {
-                Picker(title, selection: $selection) { content }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-            } label: {
+        Menu {
+            Picker(title, selection: $selection) { content }
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } label: {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Text(valueText).lineLimit(1).truncationMode(.middle)
                         .frame(maxWidth: maxValueWidth, alignment: .leading)
@@ -325,14 +329,18 @@ struct MacMenuPicker<Value: Hashable, Content: View>: View {
                         .foregroundStyle(.secondary)
                 }
                 .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color.primary)
+                .modifier(MacMenuSurface())
             }
-            // 原生 Menu 的 .button 样式会套用 buttonStyle：底、边、悬停深度画在控件本体上，菜单弹出与键盘仍由系统处理。
-            .menuStyle(.button)
-            .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
-            .menuIndicator(.hidden)
-            .accessibilityLabel(title)
-            .accessibilityValue(valueText)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
         }
+        // Plain style: the label is drawn as-is and the full label area is the native click target.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(title)
+        .accessibilityValue(valueText)
     }
 }
 

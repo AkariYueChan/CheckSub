@@ -108,7 +108,7 @@ struct SubscriptionEditor: View {
             .font(.system(size: 15))
             .controlSize(.large)
             .keyboardDismissal()
-            .navigationTitle(subscription == nil ? "新增订阅" : "编辑订阅")
+            .navigationTitle(subscription == nil ? "Add Subscription" : "Edit Subscription")
             .inlineTitleBar()
             .toolbar { toolbarContent }
             .defaultFocus($focus, .done)
@@ -140,7 +140,7 @@ struct SubscriptionEditor: View {
                 MacAutosave.beforeQuit = nil
             }
             .confirmationDialog(discardTitle, isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button(autosave.id == nil ? "放弃，不创建订阅" : "放弃未保存部分", role: .destructive) {
+                Button(autosave.id == nil ? "Discard Without Creating" : "Discard Unsaved Changes", role: .destructive) {
                     Task {
                         await autosave.discardPending()
                         MacAutosave.readyToQuit = nil
@@ -150,14 +150,14 @@ struct SubscriptionEditor: View {
                     }
                 }
                 .accessibilityIdentifier("subscription.discard.confirm")
-                Button("继续编辑", role: .cancel) { quitRequested = false }
+                Button("Keep Editing", role: .cancel) { quitRequested = false }
                     .accessibilityIdentifier("subscription.discard.keep")
             } message: {
                 Text(discardMessage).accessibilityIdentifier("subscription.discard.message")
             }
-            .confirmationDialog("用最新的记录替换未保存的输入？", isPresented: $confirmReload) {
-                Button("载入最新记录", role: .destructive) { Task { await reloadRecord() } }
-                Button("继续编辑", role: .cancel) { }
+            .confirmationDialog("Replace Unsaved Input with the Latest Record?", isPresented: $confirmReload) {
+                Button("Load Latest Record", role: .destructive) { Task { await reloadRecord() } }
+                Button("Keep Editing", role: .cancel) { }
             }
             .sheet(isPresented: $showBrandPicker) {
                 BrandPicker(selectedID: draft.logoID) { brand in
@@ -180,15 +180,15 @@ struct SubscriptionEditor: View {
                 PaymentManager().environmentObject(store)
             }
             .onChange(of: store.dashboard?.payment_methods ?? []) { old, new in paymentListChanged(from: old, to: new) }
-            .alert("删除分类？",
+            .alert("Delete Category?",
                    isPresented: Binding(get: { pendingCategoryDelete != nil }, set: { if !$0 { pendingCategoryDelete = nil } }),
                    presenting: pendingCategoryDelete) { item in
-                Button("取消", role: .cancel) { }
-                Button("确认删除", role: .destructive) { Task { await confirmDeleteCategory(item) } }
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) { Task { await confirmDeleteCategory(item) } }
             } message: { item in
                 Text(item.count > 0
-                     ? "目前有 \(item.count) 个订阅使用「\(item.name)」，删除后这些订阅将变为未分类。订阅本身不会被删除。"
-                     : "目前没有订阅使用「\(item.name)」。")
+                     ? (item.count == 1 ? "1 subscription uses “\(item.name)”. Deleting the category will make it uncategorized. The subscription itself won’t be deleted." : "\(item.count) subscriptions use “\(item.name)”. Deleting the category will make them uncategorized. The subscriptions themselves won’t be deleted.")
+                     : "No subscriptions use “\(item.name)”.")
             }
         }
     }
@@ -197,7 +197,7 @@ struct SubscriptionEditor: View {
     @ViewBuilder private var bannerSection: some View {
         if store.demo {
             Section {
-                Label("正在查看只读示例数据，无法保存。", systemImage: "lock.fill")
+                Label("You’re viewing read-only sample data, so changes can’t be saved.", systemImage: "lock.fill")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
             }
         }
@@ -205,9 +205,9 @@ struct SubscriptionEditor: View {
             Section {
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                 HStack {
-                    Button("重试自动保存") { Task { await autosave.flush(using: store, retry: true) } }
+                    Button("Retry Autosave") { Task { await autosave.flush(using: store, retry: true) } }
                     if autosave.id != nil {
-                        Button("载入最新记录…") { confirmReload = true }
+                        Button("Load Latest Record…") { confirmReload = true }
                     }
                 }
             }
@@ -231,7 +231,7 @@ struct SubscriptionEditor: View {
 
     private func requiredTag(_ key: String) -> some View {
         let invalid = statusIssues.invalid.contains(key)
-        return Text("必填")
+        return Text("Required")
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(invalid ? Color.orange : Color.secondary)
     }
@@ -246,8 +246,8 @@ struct SubscriptionEditor: View {
     private var trimmedName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var logoSummary: String {
-        if draft.logoID == nil { return "默认：名称首字" }
-        return logoName ?? "已选图标"
+        if draft.logoID == nil { return "Default: name initial" }
+        return logoName ?? "Icon selected"
     }
 
     @ViewBuilder private var logoThumbnail: some View {
@@ -263,7 +263,7 @@ struct SubscriptionEditor: View {
 
     @ViewBuilder private var identitySection: some View {
         Section {
-            EditorTextField("名称，如 Netflix、iCloud+", text: $draft.name)
+            EditorTextField("Name, e.g. Netflix, iCloud+", text: $draft.name)
                 .font(.system(size: 17, weight: .medium))
                 .focused($focus, equals: .name)
                 .submitLabel(.done)
@@ -279,7 +279,7 @@ struct SubscriptionEditor: View {
                 HStack(spacing: 12) {
                     logoThumbnail
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("图标").foregroundStyle(.primary)
+                        Text("Icon").foregroundStyle(.primary)
                         Text(logoSummary).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -287,13 +287,13 @@ struct SubscriptionEditor: View {
                 }
             }
             .buttonStyle(MacRowChoiceStyle())
-            .help("选择公司图标")
-            .accessibilityLabel("图标")
+            .help("Choose a company icon")
+            .accessibilityLabel("Icon")
             .accessibilityValue(logoSummary)
-            .accessibilityHint("选择公司图标")
+            .accessibilityHint("Choose a company icon")
             .accessibilityIdentifier("subscription.logo.pick")
             if draft.logoID != nil {
-                Button("恢复默认首字") {
+                Button("Reset to Name Initial") {
                     draft.logoID = nil
                     draft.logoPlate = nil
                     logoName = nil
@@ -301,7 +301,7 @@ struct SubscriptionEditor: View {
                 .accessibilityIdentifier("subscription.logo.reset")
             }
         } header: {
-            sectionTitle("名称与图标", required: "名称")
+            sectionTitle("Name & Icon", required: "Name")
         }
     }
     private var digits: Int {
@@ -318,13 +318,13 @@ struct SubscriptionEditor: View {
     }
 
     private func decimalLimitText() -> String {
-        placesLimit < 0 ? "\(draft.currency) 只能填整数。" : "\(draft.currency) 最多 \(placesLimit) 位小数。"
+        placesLimit < 0 ? "\(draft.currency) allows whole numbers only." : (placesLimit == 1 ? "\(draft.currency) allows up to 1 decimal place." : "\(draft.currency) allows up to \(placesLimit) decimal places.")
     }
 
     /// Reported when the amount already has more places than the selected currency allows, e.g. after switching currency.
     private func currencyMismatch() -> String? {
         guard let places = fractionLength(draft.amount), places > placesLimit else { return nil }
-        return "已选 " + decimalLimitText() + "原金额 \(draft.amount) 未改动，请手动修改。"
+        return decimalLimitText() + " Your amount \(draft.amount) wasn’t changed. Please edit it manually."
     }
 
     private func amountChanged(from old: String, to new: String) {
@@ -335,7 +335,7 @@ struct SubscriptionEditor: View {
         if let places = fractionLength(new), places > placesLimit, places > (fractionLength(old) ?? -1) {
             amountRevert = old
             draft.amount = old
-            errors[.amount] = decimalLimitText() + "多出的位数没有输入。"
+            errors[.amount] = decimalLimitText() + " Extra digits weren’t entered."
             return
         }
         errors[.amount] = currencyMismatch()
@@ -351,9 +351,9 @@ struct SubscriptionEditor: View {
 
     @ViewBuilder private var billingSection: some View {
         Section {
-            Picker("付款类型", selection: $draft.prepaid) {
-                Text("常规续费").tag(false)
-                Text("已一次性付清").tag(true)
+            Picker("Payment Type", selection: $draft.prepaid) {
+                Text("Recurring").tag(false)
+                Text("Prepaid").tag(true)
             }
             .billingModePickerStyle()
             .labelsHidden()
@@ -366,7 +366,7 @@ struct SubscriptionEditor: View {
 
         Section {
             HStack(spacing: 10) {
-                Picker("支付币种", selection: $draft.currency) {
+                Picker("Currency", selection: $draft.currency) {
                     ForEach(currencyChoices, id: \.code) { item in
                         Text("\(item.code) · \(item.name)").tag(item.code)
                     }
@@ -375,7 +375,7 @@ struct SubscriptionEditor: View {
                 .pickerStyle(.menu)
                 .fixedSize()
                 .onChange(of: draft.currency) { _, _ in errors[.amount] = currencyMismatch() }
-                .accessibilityLabel("支付币种")
+                .accessibilityLabel("Currency")
                 .accessibilityIdentifier("subscription.currency")
                 EditorTextField(digits == 0 ? "0" : "0.00", text: $draft.amount)
                     .editorKeyboard(digits == 0 ? .number : .decimal)
@@ -384,79 +384,80 @@ struct SubscriptionEditor: View {
                     .focused($focus, equals: .amount)
                     .onChange(of: draft.amount) { old, new in amountChanged(from: old, to: new) }
                     .accessibilityIdentifier("subscription.amount")
-                Text(digits == 0 ? "仅整数" : "最多 \(digits) 位小数")
+                Text(digits == 0 ? "No decimals" : (digits == 1 ? "1 decimal" : "\(digits) decimals"))
                     .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                    .accessibilityLabel(digits == 0 ? "\(draft.currency) 仅支持整数" : "\(draft.currency) 最多 \(digits) 位小数")
+                    .accessibilityLabel(digits == 0 ? "\(draft.currency) supports whole numbers only" : (digits == 1 ? "\(draft.currency) supports up to 1 decimal place" : "\(draft.currency) supports up to \(digits) decimal places"))
             }
             fieldError(.amount)
         } header: {
-            sectionTitle(draft.prepaid ? "实付总额" : "每期实付金额", required: "金额")
+            sectionTitle(draft.prepaid ? "Total Paid" : "Amount per Period", required: "Amount")
         }
 
         Section {
             if !draft.prepaid {
-                Picker("周期", selection: $draft.cycle) {
-                    Text("每月").tag("monthly")
-                    Text("每季度").tag("quarterly")
-                    Text("每年").tag("yearly")
-                    Text("自定义天数").tag("custom_days")
+                Picker("Billing Cycle", selection: $draft.cycle) {
+                    Text("Monthly").tag("monthly")
+                    Text("Quarterly").tag("quarterly")
+                    Text("Yearly").tag("yearly")
+                    Text("Custom Days").tag("custom_days")
                 }
                 .accessibilityIdentifier("subscription.cycle")
                 if draft.cycle == "custom_days" {
                     HStack {
-                        Text("每")
+                        Text("Every")
                         EditorTextField("30", text: $draft.intervalText)
                             .editorKeyboard(.number)
                             .multilineTextAlignment(.trailing)
                             .focused($focus, equals: .interval)
                             .onChange(of: draft.intervalText) { _, _ in errors[.interval] = nil }
                             .accessibilityIdentifier("subscription.interval")
-                        Text("天")
+                        Text(draft.intervalText.trimmingCharacters(in: .whitespacesAndNewlines) == "1" ? "day" : "days")
                     }
                     fieldError(.interval)
                 }
             }
-            DatePicker(draft.prepaid ? "付款日" : "首次扣款日", selection: $draft.renewal, displayedComponents: .date)
+            DatePicker(draft.prepaid ? "Payment Date" : "First Charge Date", selection: $draft.renewal, displayedComponents: .date)
+                .environment(\.locale, Locale(identifier: "en_US"))
                 .onChange(of: draft.renewal) { _, _ in errors[.renewal] = nil; errors[.end] = nil }
-                .accessibilityHint(draft.prepaid ? "一次性付款的日期" : "按周期推算每次扣款的起点")
+                .accessibilityHint(draft.prepaid ? "Date of the one-time payment" : "Start date used to calculate each charge")
                 .accessibilityIdentifier("subscription.renewal")
             fieldError(.renewal)
             if draft.prepaid {
-                Toggle("计入付款当月账单", isOn: $draft.includeInBill)
+                Toggle("Include in Payment Month’s Bill", isOn: $draft.includeInBill)
                     .accessibilityIdentifier("subscription.includeInBill")
             }
         } header: {
-            sectionTitle(draft.prepaid ? "付款日期" : "周期与首次扣款")
+            sectionTitle(draft.prepaid ? "Payment Date" : "Billing Cycle & First Charge")
         } footer: {
-            helper(draft.prepaid ? "一次付清，不再扣款。" : "从首次扣款日起，按周期推算每次扣款。")
+            helper(draft.prepaid ? "Paid once; no further charges." : "Charges are calculated each cycle from the first charge date.")
         }
 
         Section {
             endRows
         } header: {
             if draft.prepaid {
-                sectionTitle("到期日", required: "到期日")
+                sectionTitle("End Date", required: "End Date")
             } else {
-                sectionTitle("到期日（可选）")
+                sectionTitle("End Date (Optional)")
             }
         } footer: {
-            helper(draft.prepaid ? "一次付清必须设置到期日，含当天，不早于付款日。" : "不设置则按周期持续扣款；设置后扣款计划截至该日（含当天），截止日本身不会额外产生一次扣款。")
+            helper(draft.prepaid ? "A prepaid subscription needs an end date (inclusive), no earlier than the payment date." : "Without an end date, charges continue each cycle. With one, the schedule runs through that day (inclusive); the end date itself doesn’t add an extra charge.")
         }
     }
 
     // MARK: END DATE
-    // 到期日与首次扣款日、提醒日是三件事。空值入口是带边按钮，点开锚定在按钮旁的日历弹层：
-    // 在日历里选一天即生效；选的恰是初始日时用「使用 …」按钮确认。取消或 Esc 保持原值，从不静默写入。
+    // End date, first charge date and reminder dates are three different things. The empty-value entry is a bordered button that opens a calendar popover anchored beside it:
+    // Picking a day in the calendar takes effect; when the pick equals the initial day, confirm with the “Use …” button. Cancel or Esc keeps the original value; nothing is written silently.
     private var suggestedEnd: Date { max(draft.renewal, Date()) }
 
     private var endLowerBound: Date { Calendar.current.startOfDay(for: draft.renewal) }
 
     private func shortDay(_ date: Date) -> String {
         let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
-        return sameYear ? date.formatted(.dateTime.month().day()) : date.formatted(.dateTime.year().month().day())
+        return sameYear ? date.formatted(.dateTime.month().day().locale(Locale(identifier: "en_US"))) : date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "en_US")))
     }
 
-    /// 打开前先定好初值：已有日期用原值；移除过的用被移除的值；从未设置过才用建议日。
+    /// Decide the initial value before opening: use the existing date; use the removed value if it was removed; use the suggested day only if it was never set.
     private func openEndPopover() {
         focus = nil
         let start = (draft.hasEnd || endRemembered) ? draft.end : suggestedEnd
@@ -479,18 +480,19 @@ struct SubscriptionEditor: View {
 
     private var endCalendar: some View {
         VStack(spacing: 10) {
-            DatePicker("到期日", selection: $endPick, in: endLowerBound..., displayedComponents: .date)
+            DatePicker("End Date", selection: $endPick, in: endLowerBound..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
+                .environment(\.locale, Locale(identifier: "en_US"))
                 .labelsHidden()
                 .onChange(of: endPick) { _, day in commitEnd(day) }
                 .accessibilityIdentifier("subscription.end.calendar")
             HStack {
-                Button("取消") { endPopover = false }
+                Button("Cancel") { endPopover = false }
                     .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("subscription.end.cancel")
                 Spacer(minLength: 8)
-                Button("使用 " + shortDay(endPick)) { commitEnd(endPick) }
+                Button("Use " + shortDay(endPick)) { commitEnd(endPick) }
                     .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .primary))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("subscription.end.confirm")
@@ -500,7 +502,7 @@ struct SubscriptionEditor: View {
         .frame(width: 280)
     }
 
-    /// 实时显示到期日的问题（例如首次扣款日被改到到期日之后），不用等到关闭表单才发现。
+    /// Show end-date problems live (for example the first charge date moved past the end date) so they are not discovered only when the form closes.
     @ViewBuilder private var endIssue: some View {
         if errors[.end] == nil, draft.hasEnd, let text = evaluate().errors[.end] {
             Label(text, systemImage: "exclamationmark.circle.fill")
@@ -511,29 +513,29 @@ struct SubscriptionEditor: View {
     }
 
     private var endButton: some View {
-        let day = draft.end.formatted(.dateTime.year().month().day())
+        let day = draft.end.formatted(.dateTime.year().month().day().locale(Locale(identifier: "en_US")))
         return Button { openEndPopover() } label: {
-            Label(draft.hasEnd ? day : "设置到期日…", systemImage: "calendar")
+            Label(draft.hasEnd ? day : "Set End Date…", systemImage: "calendar")
         }
         .buttonStyle(MacActionButtonStyle(tone: draft.hasEnd ? .neutral : .accent, bordered: true, rank: draft.hasEnd ? .secondary : .primary))
         .focused($focus, equals: .end)
-        .accessibilityLabel(draft.hasEnd ? "到期日" : "设置到期日")
-        .accessibilityValue(draft.hasEnd ? day : "未设置")
-        .accessibilityHint("打开日历；选定日期后才会生效，按 Esc 取消")
+        .accessibilityLabel(draft.hasEnd ? "End Date" : "Set End Date")
+        .accessibilityValue(draft.hasEnd ? day : "Not set")
+        .accessibilityHint("Opens a calendar. The date applies only once selected; press Esc to cancel.")
         .accessibilityIdentifier(draft.hasEnd ? "subscription.end" : "subscription.end.choose")
     }
 
     @ViewBuilder private var endRows: some View {
         HStack(spacing: 8) {
-            Text(draft.hasEnd ? "截止日期" : (draft.prepaid ? "尚未设置" : "未设截止日"))
+            Text(draft.hasEnd ? "Ends On" : (draft.prepaid ? "Not set yet" : "No end date"))
                 .foregroundStyle(draft.hasEnd ? Color.primary : Color.secondary)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
                 endButton
                 if draft.hasEnd && !draft.prepaid {
-                    Button("移除", role: .destructive) { removeEnd() }
+                    Button("Remove", role: .destructive) { removeEnd() }
                         .buttonStyle(MacActionButtonStyle(tone: .danger, bordered: true, rank: .secondary))
-                        .accessibilityLabel("移除到期日")
+                        .accessibilityLabel("Remove End Date")
                         .accessibilityIdentifier("subscription.end.clear")
                 }
             }
@@ -563,7 +565,7 @@ struct SubscriptionEditor: View {
                     }
                 } else {
                     Image(systemName: "minus.circle").font(.title3).foregroundStyle(.secondary).frame(width: 45, height: 30)
-                    Text("不指定").foregroundStyle(.primary)
+                    Text("None").foregroundStyle(.primary)
                 }
                 Spacer(minLength: 0)
                 if selected {
@@ -588,7 +590,7 @@ struct SubscriptionEditor: View {
                     focus = nil
                     showPaymentForm = true
                 } label: {
-                    Text("新建付款方式")
+                    Text("Add Payment Method")
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .primary))
                 .disabled(store.demo)
@@ -597,7 +599,7 @@ struct SubscriptionEditor: View {
                     focus = nil
                     showPaymentManager = true
                 } label: {
-                    Label("管理付款方式", systemImage: "creditcard")
+                    Label("Manage Payment Methods", systemImage: "creditcard")
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .secondary))
                 .accessibilityIdentifier("subscription.payment.manage")
@@ -610,9 +612,9 @@ struct SubscriptionEditor: View {
                     .accessibilityIdentifier("subscription.payment.notice")
             }
         } header: {
-            sectionTitle("付款方式（可选）")
+            sectionTitle("Payment Method (Optional)")
         } footer: {
-            helper("新建后自动选中。")
+            helper("A new method is selected automatically.")
         }
     }
 
@@ -664,7 +666,7 @@ struct SubscriptionEditor: View {
                         }
                 }
             }
-            EditorTextField("点选上方分类，或输入新分类", text: $draft.category)
+            EditorTextField("Pick a category above, or type a new one", text: $draft.category)
                 .focused($focus, equals: .category)
                 .submitLabel(.done)
                 .onSubmit { focus = nil }
@@ -672,14 +674,14 @@ struct SubscriptionEditor: View {
                 .onChange(of: draft.category) { _, _ in errors[.category] = nil }
                 .accessibilityIdentifier("subscription.category")
             HStack(spacing: 10) {
-                Button { Task { await createCategory() } } label: { Label("新增分类", systemImage: "plus") }
+                Button { Task { await createCategory() } } label: { Label("Add Category", systemImage: "plus") }
                     .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
                     .disabled(categoryBusy || store.demo)
                     .accessibilityIdentifier("subscription.category.create")
-                Button(role: .destructive) { askDeleteCategory() } label: { Label("删除分类", systemImage: "trash") }
+                Button(role: .destructive) { askDeleteCategory() } label: { Label("Delete Category", systemImage: "trash") }
                     .buttonStyle(MacActionButtonStyle(tone: .danger, bordered: true, rank: .secondary))
                     .disabled(categoryBusy || store.demo || !deleteTargetExists)
-                    .help(deleteTargetExists ? "删除所选分类" : "先选已有分类")
+                    .help(deleteTargetExists ? "Delete the selected category" : "Select an existing category first")
                     .accessibilityIdentifier("subscription.category.delete")
                 if categoryBusy { EditorSpinner() }
             }
@@ -689,13 +691,13 @@ struct SubscriptionEditor: View {
             }
             fieldError(.category)
         } header: {
-            Text("分类（可选）")
+            Text("Category (Optional)")
         } footer: {
-            helper("分类单独保存；删除分类后，使用它的订阅变为未分类。")
+            helper("Categories are saved separately. Deleting a category leaves its subscriptions uncategorized.")
         }
     }
 
-    /// 输入框里的内容是否对应一个已保存的分类；与 askDeleteCategory 用同一个 fold 匹配，只决定按钮是否可点。
+    /// Whether the text field matches a saved category; uses the same fold matching as askDeleteCategory and only decides whether the button is enabled.
     private var deleteTargetExists: Bool {
         let typed = draft.category.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return false }
@@ -708,8 +710,8 @@ struct SubscriptionEditor: View {
         errors[.category] = nil
         categoryNote = nil
         focus = nil
-        if name.isEmpty { errors[.category] = "请先在上方输入分类名称，再点「新增分类」。"; return }
-        if length(name) > 40 { errors[.category] = "分类最多 40 个字。"; return }
+        if name.isEmpty { errors[.category] = "Enter a category name above first, then click “Add Category”."; return }
+        if length(name) > 40 { errors[.category] = "Category can be up to 40 characters."; return }
         categoryBusy = true
         defer { categoryBusy = false }
         do {
@@ -717,7 +719,7 @@ struct SubscriptionEditor: View {
             let saved = (result["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? name
             let created = result["created"] as? Bool ?? false
             draft.category = saved
-            categoryNote = created ? "已新增并选中「\(saved)」。分类已保存。" : "「\(saved)」已存在，已选中。"
+            categoryNote = created ? "Added and selected “\(saved)”. The category is saved." : "“\(saved)” already exists and is selected."
         } catch {
             errors[.category] = EditorFailure.text(error)
         }
@@ -729,9 +731,9 @@ struct SubscriptionEditor: View {
         categoryNote = nil
         focus = nil
         let typed = draft.category.trimmingCharacters(in: .whitespacesAndNewlines)
-        if typed.isEmpty { errors[.category] = "请先点选要删除的分类，或在输入框里填入已有分类的名称。"; return }
+        if typed.isEmpty { errors[.category] = "Select a category to delete first, or type the name of an existing category."; return }
         guard let name = (store.dashboard?.categories ?? []).first(where: { fold($0) == fold(typed) }) else {
-            errors[.category] = "「\(typed)」不是已保存的分类，没有可删除的内容。"
+            errors[.category] = "“\(typed)” isn’t a saved category, so there’s nothing to delete."
             return
         }
         pendingCategoryDelete = CategoryDeletion(name: name, count: categoryUsage(name))
@@ -752,19 +754,19 @@ struct SubscriptionEditor: View {
                    let next = (hit["version"] as? NSNumber)?.intValue {
                     autosave.updateRelatedVersion(from: previous, to: next)
                 } else {
-                    note = "正在编辑的订阅已在别处修改过，保存时可能提示版本冲突。"
+                    note = "The subscription you’re editing was changed elsewhere, so saving may report a version conflict."
                 }
             }
             if fold(draft.category) == fold(item.name) { draft.category = "" }
-            categoryNote = "已删除分类「\(item.name)」，\(affected) 个订阅已变为未分类，订阅本身仍在。" + note
+            categoryNote = (affected == 1 ? "Deleted category “\(item.name)”. 1 subscription is now uncategorized; the subscription itself remains." : "Deleted category “\(item.name)”. \(affected) subscriptions are now uncategorized; the subscriptions themselves remain.") + note
         } catch {
             await store.refresh()
-            errors[.category] = EditorFailure.text(error) + " 已重新载入最新数据，请核对后再确认删除。"
+            errors[.category] = EditorFailure.text(error) + " The latest data was reloaded. Please review it, then confirm the deletion again."
         }
     }
     private func readable(_ day: String) -> String {
         guard let date = LedgerDate.parse(day) else { return day }
-        return date.formatted(.dateTime.year().month().day().weekday(.abbreviated))
+        return date.formatted(.dateTime.year().month().day().weekday(.abbreviated).locale(Locale(identifier: "en_US")))
     }
 
     @ViewBuilder private var reminderSection: some View {
@@ -778,33 +780,34 @@ struct SubscriptionEditor: View {
                         draft.reminders.removeAll { $0 == day }
                         errors[.reminders] = nil
                     } label: {
-                        Label("移除", systemImage: "trash")
+                        Label("Remove", systemImage: "trash")
                             .font(.system(size: 13, weight: .medium))
                             .frame(minHeight: 32)
                     }
                     .buttonStyle(MacActionButtonStyle(tone: .danger, bordered: true, rank: .secondary))
-                    .help("移除这个提醒日")
-                    .accessibilityLabel("移除提醒日 \(day)")
+                    .help("Remove this reminder date")
+                    .accessibilityLabel("Remove reminder date \(day)")
                     .accessibilityIdentifier("subscription.reminder.remove.\(day)")
                 }
                 .accessibilityIdentifier("subscription.reminder.\(day)")
             }
             HStack {
-                DatePicker("提醒日期", selection: $reminderPick, displayedComponents: .date)
+                DatePicker("Reminder Date", selection: $reminderPick, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "en_US"))
                     .accessibilityIdentifier("subscription.reminder.date")
                 Button {
                     addReminder()
                 } label: {
-                    Label("添加", systemImage: "plus")
+                    Label("Add", systemImage: "plus")
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .secondary))
                 .accessibilityIdentifier("subscription.reminder.add")
             }
             fieldError(.reminders)
         } header: {
-            sectionTitle("提醒日（可选）")
+            sectionTitle("Reminder Dates (Optional)")
         } footer: {
-            helper("可添加多个；提醒日当天在首页显示「今日提醒」，不影响金额。")
+            helper("Add as many as you like. A reminder shows on Home that day and doesn’t affect amounts.")
         }
     }
 
@@ -812,7 +815,7 @@ struct SubscriptionEditor: View {
         focus = nil
         let day = LedgerDate.string(reminderPick)
         if draft.reminders.contains(day) {
-            errors[.reminders] = "\(readable(day)) 已经添加过了。"
+            errors[.reminders] = "\(readable(day)) has already been added."
             return
         }
         errors[.reminders] = nil
@@ -820,20 +823,20 @@ struct SubscriptionEditor: View {
     }
     @ViewBuilder private var notesSection: some View {
         Section {
-            EditorTextField("账号、取消提醒等", text: $draft.notes, axis: .vertical)
+            EditorTextField("Account, cancellation reminders, etc.", text: $draft.notes, axis: .vertical)
                 .lineLimit(3...8)
                 .focused($focus, equals: .notes)
                 .onChange(of: draft.notes) { _, _ in errors[.notes] = nil }
                 .accessibilityIdentifier("subscription.notes")
             fieldError(.notes)
         } header: {
-            sectionTitle("备注")
+            sectionTitle("Notes")
         } footer: {
-            helper("可选，最多 1000 字。")
+            helper("Optional. Up to 1,000 characters.")
         }
     }
 
-    /// Esc runs the same closeOrFlush path as 完成 (including its discard confirmation) without a second visible button.
+    /// Esc runs the same closeOrFlush path as Done (including its discard confirmation) without a second visible button.
     private var escapeCloseButton: some View {
         Button("") { Task { _ = await closeOrFlush() } }
             .keyboardShortcut(.cancelAction)
@@ -854,7 +857,7 @@ struct SubscriptionEditor: View {
                         }
                     }
                     .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
-                    .help("定位到需要填写或检查的位置")
+                    .help("Jump to the field that needs attention")
                 } else {
                     statusLabel
                 }
@@ -862,7 +865,7 @@ struct SubscriptionEditor: View {
             .accessibilityIdentifier("subscription.autosave")
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("完成") { Task { _ = await closeOrFlush() } }
+            Button("Done") { Task { _ = await closeOrFlush() } }
                 .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .primary))
                 .disabled(closing || categoryBusy)
                 .keyboardShortcut(.defaultAction)
@@ -893,13 +896,13 @@ struct SubscriptionEditor: View {
     private var statusIssues: (blank: [String], invalid: [String], target: EditorField?) {
         let found = evaluate().errors
         let rows: [(EditorField, String, Bool)] = [
-            (.name, "名称", trimmedName.isEmpty),
-            (.amount, "金额", draft.amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
-            (.interval, "天数", draft.intervalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
-            (.end, "到期日", draft.prepaid && !draft.hasEnd),
-            (.payment, "付款方式", false),
-            (.category, "分类", false),
-            (.notes, "备注", false),
+            (.name, "Name", trimmedName.isEmpty),
+            (.amount, "Amount", draft.amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
+            (.interval, "Days", draft.intervalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
+            (.end, "End Date", draft.prepaid && !draft.hasEnd),
+            (.payment, "Payment Method", false),
+            (.category, "Category", false),
+            (.notes, "Notes", false),
         ]
         var blank: [String] = []
         var invalid: [String] = []
@@ -923,12 +926,12 @@ struct SubscriptionEditor: View {
         switch autosave.state {
         case .initial, .incomplete:
             let issues = statusIssues
-            if !issues.invalid.isEmpty { return ("请检查：" + issues.invalid.joined(separator: "、"), "exclamationmark.circle") }
-            if !issues.blank.isEmpty { return ("还需填写：" + issues.blank.joined(separator: "、"), "pencil") }
-            return ("填写后自动保存", "pencil")
-        case .pending, .writing: return ("正在自动保存", "arrow.triangle.2.circlepath")
-        case .saved: return ("已自动保存", "checkmark.circle")
-        case .failed: return ("自动保存失败", "exclamationmark.circle")
+            if !issues.invalid.isEmpty { return ("Check: " + issues.invalid.joined(separator: ", "), "exclamationmark.circle") }
+            if !issues.blank.isEmpty { return ("Still needed: " + issues.blank.joined(separator: ", "), "pencil") }
+            return ("Autosaves as you type", "pencil")
+        case .pending, .writing: return ("Autosaving…", "arrow.triangle.2.circlepath")
+        case .saved: return ("Autosaved", "checkmark.circle")
+        case .failed: return ("Autosave failed", "exclamationmark.circle")
         }
     }
 
@@ -938,15 +941,15 @@ struct SubscriptionEditor: View {
     }
 
     // MARK: DISCARD CONFIRMATION
-    // 确认框要说清楚丢弃的是什么：新记录整条不会创建；已保存的记录只丢弃上次自动保存之后的修改。
+    // The confirmation must say what is discarded: a new record is not created at all; a saved record only loses changes since the last autosave.
     private var discardTitle: String {
-        autosave.id == nil ? "放弃这条新订阅？" : "放弃未保存的修改？"
+        autosave.id == nil ? "Discard This New Subscription?" : "Discard Unsaved Changes?"
     }
 
-    /// 当前阻止保存的原因：先是保存失败的返回信息，再是按表单顺序排列的校验问题。
+    /// Current reasons saving is blocked: first the save-failure message, then validation problems in form order.
     private var discardReasons: [String] {
         var lines: [String] = []
-        if case .failed(let message) = autosave.state { lines.append("保存失败：" + message) }
+        if case .failed(let message) = autosave.state { lines.append("Save failed: " + message) }
         let found = evaluate().errors
         let order: [EditorField] = [.name, .amount, .interval, .end, .payment, .category, .notes]
         for field in order {
@@ -957,21 +960,21 @@ struct SubscriptionEditor: View {
 
     private var discardMessage: String {
         var text = autosave.id == nil
-            ? "这条新订阅还没有保存，放弃后不会创建。"
-            : "已保存的内容保持不变，只丢弃上次自动保存之后的修改。"
+            ? "This new subscription hasn’t been saved. If you discard it, it won’t be created."
+            : "What’s already saved stays as is; only changes since the last autosave are discarded."
         let reasons = discardReasons
-        if !reasons.isEmpty { text += "\n未能保存的原因：" + reasons.joined(separator: "；") }
+        if !reasons.isEmpty { text += "\nWhy it couldn’t be saved: " + reasons.joined(separator: "; ") }
         return text
     }
 
-    /// 付款方式被删除（例如在「管理付款方式」里）：只取消失效的选择，其余输入原样保留，并告诉用户。
+    /// The payment method was deleted (for example in “Manage Payment Methods”): only clear the invalid selection, keep all other input, and tell the user.
     private func paymentListChanged(from old: [Payment], to new: [Payment]) {
         guard store.dashboard != nil, let id = draft.paymentID,
               old.contains(where: { $0.id == id }), !new.contains(where: { $0.id == id }) else { return }
-        let name = old.first(where: { $0.id == id }).map { "「" + PaymentText.title($0) + "」" } ?? ""
+        let name = old.first(where: { $0.id == id }).map { " “" + PaymentText.title($0) + "”" } ?? ""
         draft.paymentID = nil
         errors[.payment] = nil
-        paymentNotice = "所选付款方式" + name + "已被删除，已改为「不指定」。其他输入没有改动，可重新选择。"
+        paymentNotice = "The selected payment method" + name + " was deleted and has been set to “None”. Other input is unchanged; you can choose another."
     }
 
     private func closeOrFlush(quitting: Bool = false) async -> Bool {
@@ -1003,7 +1006,7 @@ struct SubscriptionEditor: View {
         await store.refresh()
         let items = (store.dashboard?.subscriptions ?? []) + (store.dashboard?.archived_prepaid ?? [])
         guard let latest = items.first(where: { $0.id == id }) else {
-            banner = "订阅已删除。关闭表单后可重新添加。"
+            banner = "The subscription was deleted. Close this form to add it again."
             return
         }
         draft = SubscriptionDraft(latest)
@@ -1020,11 +1023,11 @@ struct SubscriptionEditor: View {
         let grouped = entered.range(of: #"^\d{1,3}(,\d{3})+(\.\d+)?$"#, options: .regularExpression) != nil
         let raw = grouped ? entered.replacingOccurrences(of: ",", with: "") : entered
         if raw.isEmpty {
-            errors[.amount] = draft.prepaid ? "请填写实付总额。" : "请填写每期实付金额。"
+            errors[.amount] = draft.prepaid ? "Enter the total amount paid." : "Enter the amount paid each period."
             return nil
         }
         guard raw.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil else {
-            errors[.amount] = digits == 0 ? "请输入整数，例如 1200。" : "小数请用点号，如 19.99。千位可写作 1,234.56。"
+            errors[.amount] = digits == 0 ? "Enter a whole number, such as 1200." : "Use a period for decimals, e.g. 19.99. Thousands may be written as 1,234.56."
             return nil
         }
         let parts = raw.split(separator: ".", omittingEmptySubsequences: false)
@@ -1032,11 +1035,11 @@ struct SubscriptionEditor: View {
         if integer.isEmpty { integer = "0" }
         let fraction = parts.count > 1 ? String(parts[1]) : ""
         if integer.count > 10 {
-            errors[.amount] = "整数部分最多 10 位。"
+            errors[.amount] = "The whole-number part can have up to 10 digits."
             return nil
         }
         if fraction.count > min(digits, 2) {
-            errors[.amount] = digits == 0 ? "\(draft.currency) 只能填整数。" : "\(draft.currency) 最多 \(min(digits, 2)) 位小数。"
+            errors[.amount] = digits == 0 ? "\(draft.currency) allows whole numbers only." : (min(digits, 2) == 1 ? "\(draft.currency) allows up to 1 decimal place." : "\(draft.currency) allows up to \(min(digits, 2)) decimal places.")
             return nil
         }
         return fraction.isEmpty ? integer : integer + "." + fraction
@@ -1063,27 +1066,27 @@ struct SubscriptionEditor: View {
         let cycle = draft.prepaid ? "monthly" : draft.cycle
         var interval: Int?
 
-        if name.isEmpty { errors[.name] = "请填写名称。" }
-        else if length(name) > 80 { errors[.name] = "名称最多 80 个字。" }
+        if name.isEmpty { errors[.name] = "Enter a name." }
+        else if length(name) > 80 { errors[.name] = "Name can be up to 80 characters." }
         let amount = validatedAmount(errors: &errors)
         if !draft.prepaid && cycle == "custom_days" {
             let text = draft.intervalText.trimmingCharacters(in: .whitespacesAndNewlines)
             if let days = Int(text), (1...36500).contains(days), text.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
                 interval = days
             } else {
-                errors[.interval] = "请填写 1 至 36500 之间的整数天数。"
+                errors[.interval] = "Enter a whole number of days from 1 to 36,500."
             }
         }
         if draft.prepaid && end == nil {
-            errors[.end] = "一次性付清须设置到期日。"
+            errors[.end] = "A prepaid subscription needs an end date."
         } else if let end, end < renewal {
-            errors[.end] = draft.prepaid ? "到期日不能早于付款日。" : "到期日不能早于首次扣款日。"
+            errors[.end] = draft.prepaid ? "The end date can’t be earlier than the payment date." : "The end date can’t be earlier than the first charge date."
         }
         if let id = draft.paymentID, store.dashboard?.payment_methods.contains(where: { $0.id == id }) == false {
-            errors[.payment] = "所选付款方式已不存在，请重新选择。"
+            errors[.payment] = "The selected payment method no longer exists. Choose another."
         }
-        if length(category) > 40 { errors[.category] = "分类最多 40 个字。" }
-        if length(notes) > 1000 { errors[.notes] = "备注最多 1000 个字。" }
+        if length(category) > 40 { errors[.category] = "Category can be up to 40 characters." }
+        if length(notes) > 1000 { errors[.notes] = "Notes can be up to 1,000 characters." }
 
         if !errors.isEmpty { return (nil, errors) }
         let payload: [String: Any] = [

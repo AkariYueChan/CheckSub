@@ -35,22 +35,22 @@ struct BrandPicker: View {
                     #if os(macOS)
                     macEntries
                     #else
-                    Button { choose(nil) } label: { Label("使用名称首字", systemImage:"textformat") }
+                    Button { choose(nil) } label: { Label("Use Name Initial", systemImage:"textformat") }
                         .accessibilityIdentifier("brand.initial")
                     if !store.demo {
-                        Button { adding = true } label: { Label("添加自定义图标", systemImage:"plus.circle") }
+                        Button { adding = true } label: { Label("Add Custom Icon", systemImage:"plus.circle") }
                             .accessibilityIdentifier("brand.custom.add")
                     }
                     #endif
                 }
                 if !loaded {
                     if error == nil {
-                        ProgressView("正在读取图标库")
+                        ProgressView("Loading Icon Library")
                             #if os(macOS)
                             .controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 12)
                             #endif
                     }
-                    else { Button("重新读取") { Task { await load() } } }
+                    else { Button("Retry") { Task { await load() } } }
                 } else {
                     catalogSections
                 }
@@ -63,15 +63,15 @@ struct BrandPicker: View {
             .safeAreaInset(edge: .top, spacing: 0) { macSearchBar }
             .onChange(of: query) { _, _ in visibleLimit = 120 }
             #else
-            .searchable(text: $query, prompt: "搜索中英文名称或产品")
+            .searchable(text: $query, prompt: "Search brands or products")
             #endif
-            .navigationTitle("订阅图标")
+            .navigationTitle("Subscription Icon")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button("Done") { dismiss() }
                         #if os(macOS)
                         .keyboardShortcut(.cancelAction)
                         #endif
@@ -82,29 +82,29 @@ struct BrandPicker: View {
                 CustomBrandForm { new in adding = false; choose(new) }
             }
             #if os(macOS)
-            .alert("删除自定义图标？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { brand in
-                Button("取消", role: .cancel) {}
+            .alert("Delete Custom Icon?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { brand in
+                Button("Cancel", role: .cancel) {}
                 if usage(of: brand) == 0 {
-                    Button("删除图标", role: .destructive) { Task { await removeCustom(brand) } }
+                    Button("Delete Icon", role: .destructive) { Task { await removeCustom(brand) } }
                 }
             } message: { brand in
                 let count = usage(of: brand)
                 if count > 0 {
-                    Text("有 \(count) 个订阅正在使用「\(brand.en)」。先为这些订阅更换图标，再删除。")
+                    Text(count == 1 ? "1 subscription uses “\(brand.en)”. Change its icon first, then delete it." : "\(count) subscriptions use “\(brand.en)”. Change their icons first, then delete it.")
                 } else if selectedID == brand.id {
-                    Text("删除「\(brand.en)」后，这份草稿将使用名称首字，图标选择器会关闭。")
+                    Text("After deleting “\(brand.en)”, this draft will use the name’s initial and the picker will close.")
                 } else {
-                    Text("目前没有订阅使用「\(brand.en)」。删除后无法撤销。")
+                    Text("No subscriptions use “\(brand.en)”. This can’t be undone.")
                 }
             }
             #else
-            .confirmationDialog("删除这个自定义图标？", isPresented: Binding(get:{removing != nil},set:{if !$0 {removing=nil}}), presenting:removing) { brand in
-                Button("删除「" + brand.en + "」",role:.destructive) {
+            .confirmationDialog("Delete This Custom Icon?", isPresented: Binding(get:{removing != nil},set:{if !$0 {removing=nil}}), presenting:removing) { brand in
+                Button("Delete “" + brand.en + "”",role:.destructive) {
                     Task { await removeCustom(brand) }
                 }
             }
             #endif
-            .alert("图标库",isPresented: Binding(get:{error != nil},set:{if !$0 {error=nil}})) { Button("好") {} } message: { Text(error ?? "") }
+            .alert("Icon Library",isPresented: Binding(get:{error != nil},set:{if !$0 {error=nil}})) { Button("OK") {} } message: { Text(error ?? "") }
         }
     }
     private func removeCustom(_ brand: Brand) async {
@@ -122,11 +122,11 @@ struct BrandPicker: View {
         return (d.subscriptions + d.archived_prepaid).filter { $0.logo_id == brand.id }.count
     }
 
-    /// 标题下的全宽搜索：按中英文名、别名、id 搜索整个图标库（不受分批显示限制）；Esc 先清空再关闭。
+    /// Full-width search under the title: matches Chinese and English names, aliases and ids across the whole library (not limited by batched display); Esc clears first, then closes.
     private var macSearchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(catalog.isEmpty ? "搜索中英文名称、别名或产品" : "搜索全部 \(catalog.count) 个图标：中英文名称、别名或产品", text: $query)
+            TextField(catalog.isEmpty ? "Search names, aliases, or products" : "Search all \(catalog.count) icons by name or alias", text: $query)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .onExitCommand { if query.isEmpty { dismiss() } else { query = "" } }
@@ -136,7 +136,7 @@ struct BrandPicker: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("清空搜索")
+                .accessibilityLabel("Clear Search")
             }
         }
         .padding(.horizontal, 12)
@@ -147,15 +147,15 @@ struct BrandPicker: View {
         .background(.bar)
     }
 
-    /// 「使用名称首字」与「添加自定义图标」分属两个分区，首字入口带当前标识。
+    /// "Use Name Initial" and "Add Custom Icon" live in separate sections; the initial entry shows the current marker.
     @ViewBuilder private var macEntries: some View {
-        Section("默认") {
+        Section("Default") {
             Button { choose(nil) } label: {
                 HStack {
-                    Label("使用名称首字", systemImage: "textformat")
+                    Label("Use Name Initial", systemImage: "textformat")
                     Spacer()
                     if selectedID == nil {
-                        Label("当前", systemImage: "checkmark.circle.fill")
+                        Label("Current", systemImage: "checkmark.circle.fill")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.tabSelectedText)
                     }
                 }
@@ -166,15 +166,15 @@ struct BrandPicker: View {
             .accessibilityIdentifier("brand.initial")
         }
         if !store.demo {
-            Section("自定义") {
-                Button { adding = true } label: { Label("添加自定义图标", systemImage: "plus.circle") }
+            Section("Custom") {
+                Button { adding = true } label: { Label("Add Custom Icon", systemImage: "plus.circle") }
                     .buttonStyle(.borderless).padding(.vertical, 3)
                     .accessibilityIdentifier("brand.custom.add")
             }
         }
     }
 
-    /// 常用品牌：自适应紧凑网格，当前选中项有加粗描边和小勾。
+    /// Popular brands: adaptive compact grid; the selected item has a bold outline and a small checkmark.
     private func macFavoriteGrid(_ items: [Brand]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
             ForEach(items) { brand in
@@ -189,26 +189,26 @@ struct BrandPicker: View {
         if needle.isEmpty {
             let custom = catalog.filter { $0.custom == true }
             if !custom.isEmpty {
-                Section("自定义") { ForEach(custom) { brand in row(brand) } }
+                Section("Custom") { ForEach(custom) { brand in row(brand) } }
             }
             let common: [Brand] = favorites.compactMap { id in catalog.first { $0.id == id } }
             #if os(macOS)
-            Section("常用") { macFavoriteGrid(common) }
+            Section("Popular") { macFavoriteGrid(common) }
             let builtins = catalog.filter { $0.custom != true }
             let shown = Array(builtins.prefix(visibleLimit))
-            Section("全部品牌 · " + String(builtins.count)) {
+            Section("All Brands · " + String(builtins.count)) {
                 ForEach(shown) { brand in
                     row(brand, accessibilityID: favorites.contains(brand.id) ? "brand.catalog." + brand.id : nil)
                 }
                 if builtins.count > shown.count {
-                    Button("显示更多（还有 " + String(builtins.count - shown.count) + " 个），或在上方搜索全库") { visibleLimit += 200 }
+                    Button("Show More (" + String(builtins.count - shown.count) + " remaining), or search above") { visibleLimit += 200 }
                         .buttonStyle(.borderless).padding(.vertical, 3)
                 }
             }
             #else
-            Section("常用") { ForEach(common) { brand in row(brand) } }
+            Section("Popular") { ForEach(common) { brand in row(brand) } }
             let builtins = catalog.filter { $0.custom != true }
-            Section("全部品牌") { ForEach(builtins) { brand in row(brand) } }
+            Section("All Brands") { ForEach(builtins) { brand in row(brand) } }
             #endif
         } else {
             let term = needle
@@ -218,11 +218,11 @@ struct BrandPicker: View {
             }
             if matches.isEmpty { ContentUnavailableView.search(text: query) }
             else {
-                Section("搜索结果 · " + String(matches.count)) {
+                Section("Search Results · " + String(matches.count)) {
                     #if os(macOS)
                     ForEach(matches.prefix(visibleLimit)) { brand in row(brand) }
                     if matches.count > visibleLimit {
-                        Button("显示更多结果（还有 " + String(matches.count - visibleLimit) + " 个）") { visibleLimit += 200 }
+                        Button("Show More Results (" + String(matches.count - visibleLimit) + " remaining)") { visibleLimit += 200 }
                             .buttonStyle(.borderless)
                     }
                     #else
@@ -248,7 +248,7 @@ struct BrandPicker: View {
                 Spacer()
                 if brand.id == selectedID {
                     #if os(macOS)
-                    Label("当前", systemImage: "checkmark.circle.fill")
+                    Label("Current", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.tabSelectedText)
                     #else
                     Image(systemName:"checkmark").foregroundStyle(.tint)
@@ -272,13 +272,13 @@ struct BrandPicker: View {
         #if os(macOS)
         .contextMenu {
             if brand.custom == true && !store.demo {
-                Button("删除自定义图标", role: .destructive) { removing = brand }
+                Button("Delete Custom Icon", role: .destructive) { removing = brand }
             }
         }
         #else
         .swipeActions {
             if brand.custom == true && !store.demo {
-                Button("删除",role:.destructive) { removing = brand }
+                Button("Delete",role:.destructive) { removing = brand }
             }
         }
         #endif
@@ -337,7 +337,7 @@ private struct ImportedMark {
     let bytes: Data
     static func load(_ data: Data, svg: Bool) throws -> ImportedMark {
         if svg {
-            guard data.count <= 1024*1024 else { throw LocalIssue("SVG 图标最大为 1 MB。") }
+            guard data.count <= 1024*1024 else { throw LocalIssue("SVG icons can be up to 1 MB.") }
             return ImportedMark(mime:"image/svg+xml",bytes:data)
         }
         guard data.count <= 8*1024*1024,
@@ -345,19 +345,19 @@ private struct ImportedMark {
               let thumb = CGImageSourceCreateThumbnailAtIndex(src,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,
                                                                       kCGImageSourceCreateThumbnailWithTransform:true,
                                                                       kCGImageSourceThumbnailMaxPixelSize:448] as CFDictionary) else {
-            throw LocalIssue("请选择 8 MB 以内的有效图片。")
+            throw LocalIssue("Choose a valid image under 8 MB.")
         }
         let w=thumb.width,h=thumb.height
         guard let ctx = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
-                                  space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { throw LocalIssue("无法读取图像。") }
+                                  space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { throw LocalIssue("Couldn’t read the image.") }
         ctx.draw(thumb,in:CGRect(x:0,y:0,width:w,height:h))
         let bytes = NSMutableData()
         guard let output = ctx.makeImage(),
               let dest = CGImageDestinationCreateWithData(bytes, UTType.png.identifier as CFString, 1, nil) else {
-            throw LocalIssue("无法转换图像。")
+            throw LocalIssue("Couldn’t convert the image.")
         }
         CGImageDestinationAddImage(dest, output, nil)
-        guard CGImageDestinationFinalize(dest) else { throw LocalIssue("无法写入图像。") }
+        guard CGImageDestinationFinalize(dest) else { throw LocalIssue("Couldn’t write the image.") }
         return ImportedMark(mime: "image/png", bytes: bytes as Data)
     }
 }
@@ -378,12 +378,12 @@ private struct CustomBrandForm: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("显示名称",text:$en)
-                    TextField("中文名称（可选）",text:$zh)
+                    TextField("Display Name",text:$en)
+                    TextField("Chinese Name (Optional)",text:$zh)
                 }
                 Section {
-                    Button("从文件选择 SVG 或图片") { file = true }
-                    PhotosPicker(selection:$photo,matching:.images) { Label("从照片选择",systemImage:"photo") }
+                    Button("Choose SVG or Image File") { file = true }
+                    PhotosPicker(selection:$photo,matching:.images) { Label("Choose from Photos",systemImage:"photo") }
                     if artwork != nil { Label(filename,systemImage:"checkmark.circle").foregroundStyle(.secondary) }
                 }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -392,19 +392,19 @@ private struct CustomBrandForm: View {
             .formStyle(.grouped)
             .frame(minWidth: 420, idealWidth: 480, maxWidth: 560, minHeight: 300, idealHeight: 360, maxHeight: 520)
             #endif
-            .navigationTitle("自定义图标")
+            .navigationTitle("Custom Icon")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("Cancel") { dismiss() }
                         #if os(macOS)
                         .keyboardShortcut(.cancelAction)
                         #endif
                 }
                 ToolbarItem(placement:.confirmationAction) {
-                    Button("添加") { Task { await save() } }
+                    Button("Add") { Task { await save() } }
                         .disabled(saving || artwork == nil || en.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         #if os(macOS)
                         .keyboardShortcut(.defaultAction)
@@ -416,7 +416,7 @@ private struct CustomBrandForm: View {
                     let url = try result.get()
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    guard (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max) <= 8*1024*1024 else { throw LocalIssue("文件过大。") }
+                    guard (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max) <= 8*1024*1024 else { throw LocalIssue("The file is too large.") }
                     artwork = try ImportedMark.load(Data(contentsOf:url),svg:url.pathExtension.lowercased()=="svg")
                     filename = url.lastPathComponent
                     if en.isEmpty { en = url.deletingPathExtension().lastPathComponent }
@@ -426,10 +426,10 @@ private struct CustomBrandForm: View {
             .task(id:photo) {
                 guard let photo else { return }
                 do {
-                    guard let data = try await photo.loadTransferable(type:Data.self) else { throw LocalIssue("无法读取照片。") }
+                    guard let data = try await photo.loadTransferable(type:Data.self) else { throw LocalIssue("Couldn’t read the photo.") }
                     let mark = try ImportedMark.load(data,svg:false)
                     guard !Task.isCancelled else { return }
-                    artwork = mark; filename = "已选照片"; error = nil
+                    artwork = mark; filename = "Selected Photo"; error = nil
                 } catch { self.error = error.localizedDescription }
             }
         }

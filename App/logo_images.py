@@ -27,9 +27,9 @@ LOCAL_PAINT = re.compile(r"url\(\s*['\"]?(#[a-zA-Z0-9_.:-]+)['\"]?\s*\)", re.I)
 
 def static_paint(value):
     if re.search(r"[\\@{};]|/\*|://|data:|javascript:|var\(|image\(", value, re.I):
-        raise ValueError("SVG 包含不支持的样式。")
+        raise ValueError("This SVG uses an unsupported style.")
     if "url" in value.lower() and not LOCAL_PAINT.fullmatch(value.strip()):
-        raise ValueError("SVG 只能使用本图内部的颜色和蒙版。")
+        raise ValueError("SVG colors and masks must be defined within the image.")
     return value
 
 
@@ -40,10 +40,10 @@ def static_stylesheet(css):
     while css:
         rule = re.match(r"([^{}]+)\{([^{}]*)\}", css)
         if not rule:
-            raise ValueError("请将图标样式转换为静态样式。")
+            raise ValueError("Convert the icon's styles to static styles.")
         selectors = [s.strip() for s in rule[1].split(",")]
         if not all(re.fullmatch(r"(?:[.#]?[a-zA-Z_][\w-]*)(?:[.#][\w-]+)*", s) for s in selectors):
-            raise ValueError("此 SVG 使用了不支持的选择器。")
+            raise ValueError("This SVG contains an unsupported selector.")
         styles = []
         for decl in rule[2].split(";"):
             prop, _, value = decl.partition(":")
@@ -58,13 +58,13 @@ def static_stylesheet(css):
 def clean_svg(raw):
     source = raw.decode("utf-8-sig").strip()
     if re.search(r"<!\s*(DOCTYPE|ENTITY)|<\?xml-stylesheet", source, re.I):
-        raise ValueError("SVG 不能包含外部资源。")
+        raise ValueError("Remove external resources from this SVG.")
     try:
         root = ET.fromstring(source)
     except ET.ParseError as exc:
-        raise ValueError("SVG 文件格式无效。") from exc
+        raise ValueError("This SVG file is invalid.") from exc
     if root.tag not in ("svg", f"{{{SVG}}}svg"):
-        raise ValueError("文件不是 SVG 图标。")
+        raise ValueError("Choose an SVG image.")
     ids = {}
     links = []
     count = 0
@@ -72,10 +72,10 @@ def clean_svg(raw):
         nonlocal count
         count += 1
         if depth > 48 or count > 6000:
-            raise ValueError("SVG 图层过多，请使用精简版图标。")
+            raise ValueError("This SVG has too many layers. Choose a simpler image.")
         tag = node.tag.removeprefix(f"{{{SVG}}}")
         if tag not in DRAW:
-            raise ValueError("此 SVG 包含不支持的元素，请导出静态 SVG 或上传 PNG。")
+            raise ValueError("This SVG contains unsupported elements. Export a static SVG or choose a PNG.")
         node.tag = f"{{{SVG}}}{tag}"
         attrs = dict(node.attrib)
         node.attrib.clear()
@@ -87,12 +87,12 @@ def clean_svg(raw):
             if name == f"{{{XLINK}}}href":
                 name = "href"
             if name.lower().startswith("on"):
-                raise ValueError("SVG 包含动态内容，请使用静态图标。")
+                raise ValueError("Choose a static SVG without animation or scripts.")
             if name not in ATTRS:
                 continue
             if name == "href":
                 if tag not in {"use", "linearGradient", "radialGradient", "pattern"} or not FRAGMENT.fullmatch(value):
-                    raise ValueError("SVG 只能引用本图内部的图形。")
+                    raise ValueError("SVG references must point to shapes within the image.")
                 links.append((tag, value[1:]))
             if name in PAINT:
                 static_paint(value)
@@ -114,23 +114,23 @@ def clean_svg(raw):
     shapes = {"path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "use"}
     if not any(node.tag.removeprefix(f"{{{SVG}}}") in shapes or
                (node.tag == f"{{{SVG}}}text" and "".join(node.itertext()).strip()) for node in root.iter()):
-        raise ValueError("SVG 中没有图形。")
+        raise ValueError("This SVG contains no shapes.")
     for tag, target in links:
         if target not in ids:
-            raise ValueError("SVG 中的图形引用缺失。")
+            raise ValueError("This SVG references a missing shape.")
         if tag == "use" and any(n.tag == f"{{{SVG}}}use" for n in ids[target].iter()):
-            raise ValueError("SVG 含多层图形引用，请导出为路径。")
+            raise ValueError("Convert nested SVG references to paths.")
     if "viewBox" in root.attrib:
         box = [float(x) for x in root.get("viewBox").replace(",", " ").split()]
         if len(box) != 4 or not all(math.isfinite(x) for x in box) or min(box[2:]) <= 0:
-            raise ValueError("SVG 的画布范围无效。")
+            raise ValueError("The SVG canvas dimensions are invalid.")
     return ET.tostring(root, encoding="utf-8")
 
 
 def clean_png(raw):
     signature = b"\x89PNG\r\n\x1a\n"
     if not raw.startswith(signature):
-        raise ValueError("文件不是 PNG 图标。")
+        raise ValueError("Choose a PNG image.")
     kept = bytearray(signature)
     offset = len(signature)
     compressed = bytearray()
@@ -150,7 +150,7 @@ def clean_png(raw):
             w, h, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
             if not (1 <= w <= 512 and 1 <= h <= 512 and depth == 8 and color in (2, 6)
                     and (compression, filtering, interlace) == (0, 0, 0)):
-                raise ValueError("请通过图标选择器将位图缩放为 512 像素以内的 PNG。")
+                raise ValueError("Use the icon picker to resize the image to a PNG of 512 pixels or less.")
             dimensions = (w * (4 if color == 6 else 3) + 1, h)
         elif kind == b"IHDR":
             break
@@ -170,4 +170,4 @@ def clean_png(raw):
                 return bytes(kept)
             break
         offset = end
-    raise ValueError("PNG 文件不完整，请重新选择图标。")
+    raise ValueError("This PNG is incomplete. Choose the image again.")

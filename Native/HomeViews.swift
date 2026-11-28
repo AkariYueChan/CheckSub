@@ -88,7 +88,7 @@ extension View {
     /// Mac 订阅卡信息区的悬停提示；只挂在信息区，按钮不会继承。
     @ViewBuilder func cardHint(_ readonly: Bool) -> some View {
         #if os(macOS)
-        self.help(readonly ? "示例账本为只读" : "双击编辑")
+        self.help(readonly ? "Sample ledger is read-only" : "Double-click to edit")
         #else
         self
         #endif
@@ -168,7 +168,9 @@ enum Fmt {
     #endif
 
     private static let calendar = Calendar(identifier: .gregorian)
-    private static let weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+    private static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    private static let monthAbbreviations = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     /// 分类配色：汇总卡是固定的紫色渐变，深浅主题都用同一组浅亮色，避开紫与靛蓝。
     /// 条形段与图例圆点按同一序号取色，一一对应。
     static let palette: [Color] = [
@@ -184,21 +186,32 @@ enum Fmt {
 
     static func parts(_ text: String) -> [Int] { text.split(separator: "-").compactMap { Int($0) } }
 
+    /// English month names, independent of the system language.
+    static func monthName(_ number: Int, short: Bool = false) -> String {
+        guard (1...12).contains(number) else { return String(number) }
+        return (short ? monthAbbreviations : monthNames)[number - 1]
+    }
+
+    /// "1 subscription" / "3 subscriptions"; pass `many` for irregular nouns.
+    static func plural(_ count: Int, _ one: String, _ many: String? = nil) -> String {
+        "\(count) " + (count == 1 ? one : (many ?? one + "s"))
+    }
+
     static func monthTitle(_ month: String) -> String {
         let p = parts(month)
-        return p.count >= 2 ? "\(p[0]) 年 \(p[1]) 月" : month
+        return p.count >= 2 ? "\(monthName(p[1])) \(p[0])" : month
     }
     static func monthCompact(_ month: String) -> String {
         let p = parts(month)
-        return p.count >= 2 ? "\(p[0])年\(p[1])月" : month
+        return p.count >= 2 ? "\(monthName(p[1], short: true)) \(p[0])" : month
     }
     static func dayShort(_ day: String) -> String {
         let p = parts(day)
-        return p.count == 3 ? "\(p[1])月\(p[2])日" : day
+        return p.count == 3 ? "\(monthName(p[1], short: true)) \(p[2])" : day
     }
     static func dayFull(_ day: String) -> String {
         let p = parts(day)
-        return p.count == 3 ? "\(p[0])年\(p[1])月\(p[2])日" : day
+        return p.count == 3 ? "\(monthName(p[1], short: true)) \(p[2]), \(p[0])" : day
     }
     static func dayNumber(_ day: String) -> Int { parts(day).last ?? 0 }
     static func weekday(_ day: String) -> String {
@@ -253,22 +266,22 @@ enum Fmt {
     }
 
     static func cycle(_ s: Subscription) -> String {
-        if s.prepaid { return "一次性付清" }
+        if s.prepaid { return "One-time payment" }
         switch s.cycle {
-        case "monthly": return "每月"
-        case "quarterly": return "每季度"
-        case "yearly": return "每年"
-        case "custom_days": return s.interval_days.map { "每 \($0) 天" } ?? "自定义天数"
+        case "monthly": return "Monthly"
+        case "quarterly": return "Quarterly"
+        case "yearly": return "Yearly"
+        case "custom_days": return s.interval_days.map { $0 == 1 ? "Daily" : "Every \($0) days" } ?? "Custom interval"
         default: return s.cycle
         }
     }
     static func cycleShort(_ s: Subscription) -> String {
-        if s.prepaid { return "已付清" }
+        if s.prepaid { return "Paid" }
         switch s.cycle {
-        case "monthly": return "每月"
-        case "quarterly": return "每季"
-        case "yearly": return "每年"
-        case "custom_days": return s.interval_days.map { "每\($0)天" } ?? "自定义"
+        case "monthly": return "Monthly"
+        case "quarterly": return "Quarterly"
+        case "yearly": return "Yearly"
+        case "custom_days": return s.interval_days.map { $0 == 1 ? "Daily" : "Every \($0)d" } ?? "Custom"
         default: return s.cycle
         }
     }
@@ -276,10 +289,10 @@ enum Fmt {
     static func paymentName(_ p: Payment) -> String {
         if !p.label.isEmpty { return p.label }
         switch p.kind {
-        case "bank_card": return p.network.isEmpty ? "银行卡" : p.network
-        case "alipay": return "支付宝"
-        case "wechat_pay": return "微信支付"
-        case "gift_card": return "礼品卡"
+        case "bank_card": return p.network.isEmpty ? "Bank Card" : p.network
+        case "alipay": return "Alipay"
+        case "wechat_pay": return "WeChat Pay"
+        case "gift_card": return "Gift Card"
         case "apple_pay": return "Apple Pay"
         case "paypal": return "PayPal"
         default: return p.kind
@@ -291,7 +304,7 @@ enum Fmt {
         if (p.kind == "bank_card" || p.kind == "apple_pay"), !p.network.isEmpty, !title.localizedCaseInsensitiveContains(p.network) {
             parts.append(p.network)
         }
-        if !p.last4.isEmpty { parts.append("尾号 " + p.last4) }
+        if !p.last4.isEmpty { parts.append("Ending in " + p.last4) }
         return parts.joined(separator: " · ")
     }
 
@@ -311,9 +324,9 @@ enum Fmt {
     #endif
 
     #if os(macOS)
-    static let addHint = "还没有订阅，点工具栏的加号或按 ⌘N 新增。"
+    static let addHint = "No subscriptions yet. Click + in the toolbar or press ⌘N to add one."
     #else
-    static let addHint = "还没有订阅，点右下角加号新增。"
+    static let addHint = "No subscriptions yet. Tap + at the bottom right to add one."
     #endif
 
     static func status(of sub: Subscription, in d: Dashboard) -> StatusInfo {
@@ -322,21 +335,21 @@ enum Fmt {
             let current = isCurrentMonth(d)
             let low = current ? today : d.month + "-01"
             let high = current ? today : d.month + String(format: "-%02d", daysIn(d.month))
-            if let end = sub.end_date, end < low { return StatusInfo(tone: .ended, label: "已到期", rank: 2) }
-            if sub.renewal_date > high { return StatusInfo(tone: .pending, label: "未生效", rank: 1) }
-            return StatusInfo(tone: .paid, label: "已付清 · 有效", rank: 0)
+            if let end = sub.end_date, end < low { return StatusInfo(tone: .ended, label: "Expired", rank: 2) }
+            if sub.renewal_date > high { return StatusInfo(tone: .pending, label: "Not yet active", rank: 1) }
+            return StatusInfo(tone: .paid, label: "Paid · Active", rank: 0)
         }
-        if let end = sub.end_date, end < today { return StatusInfo(tone: .ended, label: "已到期", rank: 2) }
-        if sub.next_date == nil { return StatusInfo(tone: .ended, label: "已结束", rank: 2) }
-        if sub.renewal_date > today { return StatusInfo(tone: .pending, label: "未开始", rank: 1) }
-        return StatusInfo(tone: .active, label: "生效中", rank: 0)
+        if let end = sub.end_date, end < today { return StatusInfo(tone: .ended, label: "Expired", rank: 2) }
+        if sub.next_date == nil { return StatusInfo(tone: .ended, label: "Ended", rank: 2) }
+        if sub.renewal_date > today { return StatusInfo(tone: .pending, label: "Not started", rank: 1) }
+        return StatusInfo(tone: .active, label: "Active", rank: 0)
     }
 
     static func status(of charge: Charge, today: String) -> StatusInfo {
-        if charge.prepaid { return StatusInfo(tone: .paid, label: "已付清", rank: 0) }
-        if charge.date < today { return StatusInfo(tone: .past, label: "计划日已过", rank: 1) }
-        if charge.date == today { return StatusInfo(tone: .today, label: "今天", rank: 0) }
-        return StatusInfo(tone: .upcoming, label: "计划中", rank: 0)
+        if charge.prepaid { return StatusInfo(tone: .paid, label: "Paid", rank: 0) }
+        if charge.date < today { return StatusInfo(tone: .past, label: "Date passed", rank: 1) }
+        if charge.date == today { return StatusInfo(tone: .today, label: "Today", rank: 0) }
+        return StatusInfo(tone: .upcoming, label: "Scheduled", rank: 0)
     }
 }
 
@@ -344,13 +357,14 @@ private struct DemoBanner: View {
     @EnvironmentObject private var store: LedgerStore
     var body: some View {
         let title = HStack(spacing: 8) {
-            Text("示例").font(.scaled(.caption, mac: 13, weight: .bold)).foregroundStyle(.orange)
+            Text("Sample").font(.scaled(.caption, mac: 13, weight: .bold)).foregroundStyle(.orange)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Color.orange.opacity(0.2), in: .capsule)
-            Text("只读演示数据").font(.scaled(.subheadline, mac: 15, weight: .semibold))
+            Text("Read-only sample data").font(.scaled(.subheadline, mac: 15, weight: .semibold))
         }
-        let note = Text("新增、编辑、删除和设置已停用。").font(.scaled(.footnote, mac: 13)).foregroundStyle(.secondary)
-        let back = Button("返回我的账本") { Task { await store.setDemo(false) } }
+        let note = Text("Adding, editing, deleting and settings are turned off.").font(.scaled(.footnote, mac: 13)).foregroundStyle(.secondary)
+        let back = Button("Back to My Ledger") { Task { await store.setDemo(false) } }
+            .accessibilityIdentifier("sample.exit")
             .macFont(14, .medium)
             .buttonStyle(.glass).controlSize(Fmt.buttonSize)
         return ViewThatFits(in: .horizontal) {
@@ -393,7 +407,7 @@ struct OverviewScreen: View {
             if let d = store.dashboard {
                 overviewContent(d)
             } else if store.issue == nil {
-                ProgressView("正在打开账本…").padding(.top, 160).frame(maxWidth: .infinity)
+                ProgressView("Opening ledger…").padding(.top, 160).frame(maxWidth: .infinity)
             }
         }
         .scrollIndicators(Fmt.hidesScrollIndicators ? .hidden : .automatic)
@@ -465,18 +479,18 @@ struct OverviewScreen: View {
             defer { refreshingRates = false }
             do {
                 _ = try await store.mutate("POST", "/api/rates/refresh", [:])
-                let time = Date.now.formatted(date: .omitted, time: .standard)
+                let time = Date.now.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(Locale(identifier: "en_US")))
                 if let previous, let current = store.dashboard?.fx,
                    previous.date != nil, previous.date == current.date, previous.source == current.source {
-                    rateFeedback = "\(time) 已核对，报价日期未变。"
+                    rateFeedback = "\(time) Rates checked. Quote date unchanged."
                 } else {
-                    rateFeedback = "\(time) 已核对最新报价。"
+                    rateFeedback = "\(time) Rates checked. Latest quotes loaded."
                 }
             }
             catch {
                 // 一个来源仍可能成功，先将已写入的报价和换算金额显示出来。
                 await store.refresh()
-                rateFeedback = "刷新未完成。\(error.localizedDescription)"
+                rateFeedback = "Refresh did not finish. \(error.localizedDescription)"
             }
         }
     }
@@ -523,51 +537,76 @@ struct OverviewScreen: View {
     #if os(macOS)
     /// Mac 顶部：左侧以当前月份作页面标题（点按打开月份面板），旁边是相邻的上/下月方向键；右侧操作与内容右缘对齐。
     private func macHeader(_ d: Dashboard) -> some View {
-        let inline = width >= 800
-        let layout = inline ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-        return layout {
-            macMonthNavigation(d)
-            if inline { Spacer(minLength: 12) }
-            controls(d).fixedSize()
+        // Choose the first arrangement whose natural width fits the available width.
+        // Nothing depends on a fixed window-width threshold, so long month names,
+        // the This Month chip and English labels can never be clipped.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                macMonthNavigation(d)
+                Spacer(minLength: 12)
+                macControls(d).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                macMonthNavigation(d)
+                macControls(d).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                macMonthNavigation(d, compact: true)
+                macControls(d).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                macMonthNavigation(d, compact: true)
+                macControls(d, stacked: true).fixedSize()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func macMonthNavigation(_ d: Dashboard) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Button { showMonths = true } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Fmt.monthTitle(d.month))
-                        .font(.system(size: 28, weight: .bold))
-                        .lineLimit(1)
-                        .fixedSize()
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .foregroundStyle(Color.primary)
-                .frame(minHeight: 40)
-                .contentShape(Rectangle())
+    /// Month title plus stepper and This Month chip. `compact` moves the stepper and chip
+    /// below the title for very narrow windows.
+    private func macMonthNavigation(_ d: Dashboard, compact: Bool = false) -> some View {
+        let title = Button { showMonths = true } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(Fmt.monthTitle(d.month))
+                    .font(.system(size: 28, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .buttonStyle(MacTargetFeedback(shape: Capsule()))
-            .help("选择月份")
-            .accessibilityLabel("选择月份，当前 " + Fmt.monthTitle(d.month))
-            .accessibilityIdentifier("overview.month")
+            .foregroundStyle(Color.primary)
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MacTargetFeedback(shape: Capsule()))
+        .help("Choose month")
+        .accessibilityLabel("Choose month, currently " + Fmt.monthTitle(d.month))
+        .accessibilityIdentifier("overview.month")
+        let stepper = HStack(alignment: .center, spacing: 12) {
             GlassEffectContainer(spacing: 4) {
                 HStack(spacing: 4) {
-                    macRoundButton("chevron.left", "上个月", help: "上个月（⌘[）") {
+                    macRoundButton("chevron.left", "Previous Month", help: "Previous month (⌘[)") {
                         shiftMonth(-1)
                     }
-                    macRoundButton("chevron.right", "下个月", help: "下个月（⌘]）") {
+                    macRoundButton("chevron.right", "Next Month", help: "Next month (⌘])") {
                         shiftMonth(1)
                     }
                 }
             }
             if !Fmt.isCurrentMonth(d) {
-                Button { pick(String(d.today.prefix(7))) } label: { macChip("回到本月", "arrow.uturn.backward") }
+                Button { pick(String(d.today.prefix(7))) } label: { macChip("This Month", "arrow.uturn.backward") }
                     .buttonStyle(MacTargetFeedback(shape: Capsule()))
-                    .help("回到本月（⌘T）")
+                    .help("Go to the current month (⌘T)")
+                    .accessibilityIdentifier("overview.month.current")
             }
+        }
+        let layout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
+            title
+            stepper
         }
     }
 
@@ -589,7 +628,7 @@ struct OverviewScreen: View {
                     .background(LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 11))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("CheckSub").font(.title2.bold())
-                    Text("订阅与扣款 · 数据保存在本机").font(.caption).foregroundStyle(.secondary)
+                    Text("Subscriptions and charges · Stored on this device").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 Button { store.toggleTheme() } label: {
@@ -597,11 +636,12 @@ struct OverviewScreen: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .accessibilityLabel(scheme == .dark ? "切换到浅色主题" : "切换到深色主题")
+                .accessibilityLabel(scheme == .dark ? "Switch to light theme" : "Switch to dark theme")
             }
             monthBar(d)
             if !Fmt.isCurrentMonth(d) {
-                Button("回到本月") { pick(String(d.today.prefix(7))) }
+                Button("This Month") { pick(String(d.today.prefix(7))) }
+                    .accessibilityIdentifier("overview.month.current")
                     .buttonStyle(.glass)
                     .controlSize(.small)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -616,7 +656,7 @@ struct OverviewScreen: View {
                 Image(systemName: "chevron.left").font(.scaled(.body, mac: 15, weight: .semibold))
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("上个月")
+            .accessibilityLabel("Previous Month")
             Button { showMonths = true } label: {
                 HStack(spacing: 4) {
                     Text(Fmt.monthTitle(d.month)).font(.scaled(.headline, mac: 17, weight: .semibold))
@@ -624,13 +664,13 @@ struct OverviewScreen: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("选择月份，当前 " + Fmt.monthTitle(d.month))
+            .accessibilityLabel("Choose month, currently " + Fmt.monthTitle(d.month))
             .accessibilityIdentifier("overview.month")
             Button { pick(Fmt.shift(d.month, by: 1)) } label: {
                 Image(systemName: "chevron.right").font(.scaled(.body, mac: 15, weight: .semibold))
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("下个月")
+            .accessibilityLabel("Next Month")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 4)
@@ -647,9 +687,12 @@ struct OverviewScreen: View {
 
     #if os(macOS)
     /// Mac 顶栏操作：币种菜单与付款方式为同高的玻璃胶囊（可见标签即热区），低频的立即保存为圆形玻璃图标。
-    private func macControls(_ d: Dashboard) -> some View {
+    private func macControls(_ d: Dashboard, stacked: Bool = false) -> some View {
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+            let row = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            row {
                 Menu {
                     ForEach(d.currencies, id: \.code) { option in
                         Button {
@@ -665,10 +708,12 @@ struct OverviewScreen: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "dollarsign.circle").font(.system(size: 14, weight: .medium))
-                        Text("币种 " + d.display_currency).lineLimit(1).fixedSize()
+                            .accessibilityHidden(true)
+                        Text("Currency " + d.display_currency).lineLimit(1).fixedSize()
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.primary)
@@ -676,21 +721,23 @@ struct OverviewScreen: View {
                     .frame(height: 36)
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .contentShape(.capsule)
+                    .accessibilityElement(children: .ignore)
                 }
                 .menuStyle(.button)
                 .buttonStyle(MacTargetFeedback(shape: Capsule()))
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .disabled(store.demo)
-                .help("显示币种")
-                .accessibilityLabel("显示币种")
+                .help("Display currency")
+                .accessibilityLabel("Display Currency")
+                .accessibilityIdentifier("overview.currency")
                 .accessibilityValue(d.display_currency)
-                Button(action: onManagePayments) { macChip("付款方式", "creditcard") }
+                Button(action: onManagePayments) { macChip("Payment Methods", "creditcard") }
                     .buttonStyle(MacTargetFeedback(shape: Capsule()))
-                    .help("付款方式（⌥⌘P）")
+                    .help("Payment methods (⌥⌘P)")
                 macRoundButton(savedFlash ? "checkmark" : "square.and.arrow.down",
-                               savedFlash ? "已保存" : "立即保存",
-                               help: savedFlash ? "已保存" : "立即保存（⌘S）",
+                               savedFlash ? "Saved" : "Save Now",
+                               help: savedFlash ? "Saved" : "Save now (⌘S)",
                                action: saveNow)
                     .disabled(store.demo || saving)
             }
@@ -743,15 +790,15 @@ struct OverviewScreen: View {
                     }
                 }
             } label: {
-                chip("币种 " + d.display_currency, "dollarsign.circle", chevron: true)
+                chip("Currency " + d.display_currency, "dollarsign.circle", chevron: true)
             }
             .menuStyle(.button)
             .disabled(store.demo)
-            .accessibilityLabel("显示币种")
+            .accessibilityLabel("Display Currency")
             .accessibilityValue(d.display_currency)
-            Button(action: onManagePayments) { chip("付款方式", "creditcard") }
+            Button(action: onManagePayments) { chip("Payment Methods", "creditcard") }
             Button(action: saveNow) {
-                chip(savedFlash ? "已保存" : "立即保存", savedFlash ? "checkmark" : "square.and.arrow.down")
+                chip(savedFlash ? "Saved" : "Save Now", savedFlash ? "checkmark" : "square.and.arrow.down")
             }
             .disabled(store.demo || saving)
         }
@@ -778,7 +825,7 @@ struct OverviewScreen: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "bell.badge.fill").font(.scaled(.title3, mac: 20)).foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 4) {
-                Text("今日提醒 · " + Fmt.dayFull(d.today)).font(.scaled(.subheadline, mac: 15, weight: .semibold))
+                Text("Today’s Reminders · " + Fmt.dayFull(d.today)).font(.scaled(.subheadline, mac: 15, weight: .semibold))
                 ForEach(Array(d.today_reminders.enumerated()), id: \.offset) { _, item in
                     Text(item.name).font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
                 }
@@ -799,8 +846,8 @@ struct OverviewScreen: View {
         let subscriptionCount = Set(charges.map(\.id)).count
         let estimated = charges.filter { $0.currency != display && $0.converted_amount != nil }.count
         let current = Fmt.isCurrentMonth(d)
-        let noun = paidCount > 0 ? "账单" : "计划扣款"
-        let label = (current ? "本月" : Fmt.monthCompact(d.month)) + noun
+        let noun = paidCount > 0 ? "bill" : "scheduled charges"
+        let label = (current ? "This month’s " : Fmt.monthTitle(d.month) + " ") + noun
         let passed = planned.filter { $0.date < d.today }.count
         let remaining = planned.filter { $0.date >= d.today }
         let remainingApprox = remaining.contains { $0.currency != display && $0.converted_amount != nil }
@@ -813,7 +860,7 @@ struct OverviewScreen: View {
                         Text(label).font(.scaled(.subheadline, mac: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                         Spacer()
                         if store.demo {
-                            Text("示例").font(.scaled(.caption, mac: 13, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 3)
+                            Text("Sample").font(.scaled(.caption, mac: 13, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(.white.opacity(0.2), in: .capsule)
                         }
                     }
@@ -828,22 +875,22 @@ struct OverviewScreen: View {
                             .contentTransition(.numericText())
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label + " " + (estimated > 0 ? "约 " : "") + display + " " + totalText)
+                    .accessibilityLabel(label + " " + (estimated > 0 ? "about " : "") + display + " " + totalText)
                     .accessibilityIdentifier("overview.total")
 
                     VStack(alignment: .leading, spacing: 4) {
                         if charges.isEmpty {
-                            Text("这个月没有计划扣款")
+                            Text("No charges scheduled this month")
                         } else {
-                            let split = paidCount > 0 ? "（常规扣款 \(planned.count) 笔，已付清 \(paidCount) 笔）" : ""
-                            let repeated = planned.count > Set(planned.map(\.id)).count ? "，部分订阅本月扣款不止一次" : ""
-                            Text("共 \(charges.count) 笔\(split)，来自 \(subscriptionCount) 个订阅\(repeated)")
+                            let split = paidCount > 0 ? " (\(planned.count) regular, \(paidCount) paid)" : ""
+                            let repeated = planned.count > Set(planned.map(\.id)).count ? "; some subscriptions charge more than once this month" : ""
+                            Text("\(Fmt.plural(charges.count, "charge"))\(split) from \(Fmt.plural(subscriptionCount, "subscription"))\(repeated)")
                         }
                         if current && !planned.isEmpty {
-                            let tail = remaining.isEmpty ? "" : "，\(remainingApprox ? "约" : "共") \(display) \(Fmt.amount(d.remaining_total, display, d.currencies))"
-                            Text("计划日已过 \(passed) 笔 · 今日及以后 \(remaining.count) 笔\(tail)")
+                            let tail = remaining.isEmpty ? "" : ", \(remainingApprox ? "about" : "totaling") \(display) \(Fmt.amount(d.remaining_total, display, d.currencies))"
+                            Text("\(Fmt.plural(passed, "charge")) already passed · \(Fmt.plural(remaining.count, "charge")) today or later\(tail)")
                         }
-                        if paidCount > 0 { Text("已付清的款项已付，不属于待扣。") }
+                        if paidCount > 0 { Text("Paid items are already settled and aren’t pending charges.") }
                     }
                     .font(.scaled(.subheadline, mac: 15))
                     .foregroundStyle(.white.opacity(0.85))
@@ -853,12 +900,12 @@ struct OverviewScreen: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                if estimated > 0 { Text("含 \(estimated) 笔跨币种扣款，合计按完整汇率换算为 \(display)，最后四舍五入。") }
+                if estimated > 0 { Text("Includes \(Fmt.plural(estimated, "foreign-currency charge")), converted to \(display) at full-precision rates and rounded once at the end.") }
                 if d.unconverted_count > 0 {
-                    Label("另有 \(d.unconverted_count) 笔因缺少汇率未能换算，未计入合计。", systemImage: "exclamationmark.triangle.fill")
+                    Label("\(Fmt.plural(d.unconverted_count, "charge")) couldn’t be converted because no rate is available, so \(d.unconverted_count == 1 ? "it is" : "they are") not in the total.", systemImage: "exclamationmark.triangle.fill")
                 }
                 if !current && d.month < d.today && !charges.isEmpty {
-                    Text("该月计划日均已经过。金额按订阅规则推算，不代表实际付款记录。")
+                    Text("All scheduled dates this month have passed. Amounts are projected from subscription rules and are not payment records.")
                 }
             }
             .font(.scaled(.footnote, mac: 13))
@@ -891,8 +938,8 @@ struct OverviewScreen: View {
                         Circle().fill(Fmt.palette[index % Fmt.palette.count])
                             .frame(width: Fmt.metric(10, mac: 12), height: Fmt.metric(10, mac: 12))
                             .overlay(Circle().strokeBorder(Color.black.opacity(0.28), lineWidth: 1))
-                        Text(share.category.isEmpty ? "未分类" : share.category).lineLimit(1)
-                            .help(share.category.isEmpty ? "未分类" : share.category)
+                        Text(share.category.isEmpty ? "Uncategorized" : share.category).lineLimit(1)
+                            .help(share.category.isEmpty ? "Uncategorized" : share.category)
                         Spacer(minLength: 8)
                         Text(Fmt.amount(share.amount, d.display_currency, d.currencies))
                             .monospacedDigit().fontWeight(.semibold)
@@ -904,7 +951,7 @@ struct OverviewScreen: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("按分类（\(d.display_currency)）")
+        .accessibilityLabel("By category (\(d.display_currency))")
     }
 
     #if os(macOS)
@@ -917,8 +964,8 @@ struct OverviewScreen: View {
         let subscriptionCount = Set(charges.map(\.id)).count
         let estimated = charges.filter { $0.currency != display && $0.converted_amount != nil }.count
         let current = Fmt.isCurrentMonth(d)
-        let noun = paidCount > 0 ? "账单" : "计划扣款"
-        let label = (current ? "本月" : Fmt.monthCompact(d.month)) + noun
+        let noun = paidCount > 0 ? "bill" : "scheduled charges"
+        let label = (current ? "This month’s " : Fmt.monthTitle(d.month) + " ") + noun
         let passed = planned.filter { $0.date < d.today }.count
         let remaining = planned.filter { $0.date >= d.today }
         let remainingApprox = remaining.contains { $0.currency != display && $0.converted_amount != nil }
@@ -944,33 +991,33 @@ struct OverviewScreen: View {
                     }
                     .padding(.top, 12)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(label + " " + (estimated > 0 ? "约 " : "") + display + " " + totalText)
+                    .accessibilityLabel(label + " " + (estimated > 0 ? "about " : "") + display + " " + totalText)
                     .accessibilityIdentifier("overview.total")
 
                     Spacer(minLength: 24)
                     if charges.isEmpty {
-                        Text("这个月没有计划扣款").font(.system(size: 16)).foregroundStyle(.white.opacity(0.82))
+                        Text("No charges scheduled this month").font(.system(size: 16)).foregroundStyle(.white.opacity(0.82))
                     } else {
-                        let composition = paidCount > 0 ? "常规 \(planned.count) 笔，已付清 \(paidCount) 笔" : "\(subscriptionCount) 个订阅"
-                        let elapsed = current && passed > 0 ? " · 已过 \(passed) 笔" : ""
+                        let composition = paidCount > 0 ? "\(planned.count) regular, \(paidCount) paid" : Fmt.plural(subscriptionCount, "subscription")
+                        let elapsed = current && passed > 0 ? " · \(passed) passed" : ""
                         let showRemaining = current && !planned.isEmpty
-                        let remainingValue = remaining.isEmpty ? "无" : (remainingApprox ? "约 " : "") + display + " " + Fmt.amount(d.remaining_total, display, d.currencies)
+                        let remainingValue = remaining.isEmpty ? "None" : (remainingApprox ? "about " : "") + display + " " + Fmt.amount(d.remaining_total, display, d.currencies)
                         // 横排时数值保持正常字号并以真实宽度参与判断，两项并排放不下就整体改为分行；
                         // 只有分行后单列仍放不下，数值才会缩小。
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .top, spacing: 28) {
-                                macStat("本月共计", "\(charges.count) 笔", composition + elapsed, scales: false)
+                                macStat("Month Total", Fmt.plural(charges.count, "charge"), composition + elapsed, scales: false)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 if showRemaining {
-                                    macStat("今日及以后待扣", remainingValue, "\(remaining.count) 笔", scales: false)
+                                    macStat("Due Today or Later", remainingValue, Fmt.plural(remaining.count, "charge"), scales: false)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             VStack(alignment: .leading, spacing: 14) {
-                                macStat("本月共计", "\(charges.count) 笔", composition + elapsed)
+                                macStat("Month Total", Fmt.plural(charges.count, "charge"), composition + elapsed)
                                 if showRemaining {
-                                    macStat("今日及以后待扣", remainingValue, "\(remaining.count) 笔")
+                                    macStat("Due Today or Later", remainingValue, Fmt.plural(remaining.count, "charge"))
                                 }
                             }
                         }
@@ -981,14 +1028,14 @@ struct OverviewScreen: View {
                     if hasNotes {
                         Spacer(minLength: 16)
                         VStack(alignment: .leading, spacing: 4) {
-                            if repeated { Text("部分订阅本月扣款不止一次。") }
-                            if paidCount > 0 { Text("已付清的款项已付，不属于待扣。") }
-                            if estimated > 0 { Text("含 \(estimated) 笔跨币种扣款，合计按完整汇率换算为 \(display)，最后四舍五入。") }
+                            if repeated { Text("Some subscriptions charge more than once this month.") }
+                            if paidCount > 0 { Text("Paid items are already settled and aren’t pending charges.") }
+                            if estimated > 0 { Text("Includes \(Fmt.plural(estimated, "foreign-currency charge")), converted to \(display) at full-precision rates and rounded once at the end.") }
                             if d.unconverted_count > 0 {
-                                Label("另有 \(d.unconverted_count) 笔因缺少汇率未能换算，未计入合计。", systemImage: "exclamationmark.triangle.fill")
+                                Label("\(Fmt.plural(d.unconverted_count, "charge")) couldn’t be converted because no rate is available, so \(d.unconverted_count == 1 ? "it is" : "they are") not in the total.", systemImage: "exclamationmark.triangle.fill")
                             }
                             if !current && d.month < d.today && !charges.isEmpty {
-                                Text("该月计划日均已经过。金额按订阅规则推算，不代表实际付款记录。")
+                                Text("All scheduled dates this month have passed. Amounts are projected from subscription rules and are not payment records.")
                             }
                         }
                         .font(.system(size: 13))
@@ -1032,8 +1079,8 @@ struct OverviewScreen: View {
     #endif
 
     private func fxRow(_ fx: FX) -> some View {
-        let labels = ["current": "最新", "cached": "缓存", "missing": "缺失"]
-        let status = labels[fx.status] ?? "缺失"
+        let labels = ["current": "Latest", "cached": "Cached", "missing": "Missing"]
+        let status = labels[fx.status] ?? "Missing"
         let busy = refreshingRates || fx.refreshing == true
         return VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
@@ -1050,16 +1097,16 @@ struct OverviewScreen: View {
     }
 
     private func fxText(_ fx: FX, _ status: String) -> some View {
-        let full = "汇率 " + (fx.source.isEmpty ? "来源未知" : fx.source) + (fx.date.map { " · " + Fmt.dayFull($0) } ?? "") + " · " + status
+        let full = "Rates: " + (fx.source.isEmpty ? "Unknown source" : fx.source) + (fx.date.map { " · " + Fmt.dayFull($0) } ?? "") + " · " + status
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text("报价日期" + (fx.date.map { " · " + Fmt.dayFull($0) } ?? ""))
+                Text("Quote date" + (fx.date.map { " · " + Fmt.dayFull($0) } ?? ""))
                     .lineLimit(1)
                 Text(status).font(.scaled(.caption2, mac: 13, weight: .bold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(.white.opacity(0.2), in: .capsule)
             }
-            Text(fx.source.isEmpty ? "来源未知" : fx.source)
+            Text(fx.source.isEmpty ? "Unknown source" : fx.source)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
@@ -1071,12 +1118,12 @@ struct OverviewScreen: View {
 
     @ViewBuilder private func fxAction(_ busy: Bool) -> some View {
         if store.demo {
-            Text("示例汇率").font(.scaled(.caption, mac: 13)).foregroundStyle(.white.opacity(0.75))
+            Text("Sample rates").font(.scaled(.caption, mac: 13)).foregroundStyle(.white.opacity(0.75))
         } else {
             Button(action: refreshRates) {
                 HStack(spacing: 6) {
                     if busy { ProgressView().controlSize(.mini).tint(.white) }
-                    Text(busy ? "刷新中…" : "刷新汇率")
+                    Text(busy ? "Refreshing…" : "Refresh Rates")
                 }
                 .font(.scaled(.footnote, mac: 14, weight: .semibold))
                 .foregroundStyle(.white)
@@ -1091,7 +1138,7 @@ struct OverviewScreen: View {
     // MARK: Calendar
     private func calendarCard(_ d: Dashboard) -> some View {
         let groups = Dictionary(grouping: d.charges, by: \.date)
-        let headings = ["一", "二", "三", "四", "五", "六", "日"]
+        let headings = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
         let blanks = Fmt.leadingBlanks(d.month)
         let days = (1...Fmt.daysIn(d.month)).map { d.month + String(format: "-%02d", $0) }
@@ -1099,7 +1146,7 @@ struct OverviewScreen: View {
 
         return SurfaceCard {
             HStack {
-                Text("月历").font(.scaled(.headline, mac: 18, weight: .semibold))
+                Text("Calendar").font(.scaled(.headline, mac: 18, weight: .semibold))
                 Spacer()
                 #if os(macOS)
                 if !store.demo {
@@ -1118,16 +1165,16 @@ struct OverviewScreen: View {
                             }
                         }
                     } label: {
-                        Label(addingToCalendar ? "添加中…" : "添加到日历", systemImage: "calendar.badge.plus")
+                        Label(addingToCalendar ? "Adding…" : "Add to Calendar", systemImage: "calendar.badge.plus")
                     }
                     .buttonStyle(.glass)
                     .disabled(addingToCalendar || store.navigationMonth != d.month)
-                    .help("把整月的扣款、到期和提醒日期添加到系统默认日历")
+                    .help("Add this month’s charges, end dates and reminders to the default calendar")
                     .accessibilityIdentifier("overview.calendar.add")
                 }
                 #endif
                 if selectedDay != nil {
-                    Button("显示整月") { selectedDay = nil }
+                    Button("Show Full Month") { selectedDay = nil }
                         .macFont(14, .medium)
                         .buttonStyle(.glass)
                         .controlSize(Fmt.buttonSize)
@@ -1160,14 +1207,14 @@ struct OverviewScreen: View {
                 }
             }
             #if os(macOS)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 6) {
-                legend(Color.brand, "计划扣款")
-                legend(.gray, "计划日已过")
-                legend(.teal, "已付清")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 6) {
+                legend(Color.brand, "Scheduled")
+                legend(.gray, "Date passed")
+                legend(.teal, "Paid")
                 HStack(spacing: 5) {
                     Text("2").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         .frame(minWidth: 16, minHeight: 14).background(Color.secondary, in: .capsule)
-                    Text("当天多笔")
+                    Text("Multiple that day").lineLimit(1)
                 }
             }
             .font(.scaled(.caption, mac: 13))
@@ -1175,9 +1222,9 @@ struct OverviewScreen: View {
             .accessibilityHidden(true)
             #else
             HStack(spacing: 14) {
-                legend(Color.brand, "计划扣款")
-                legend(.gray, "计划日已过")
-                legend(.teal, "已付清")
+                legend(Color.brand, "Scheduled")
+                legend(.gray, "Date passed")
+                legend(.teal, "Paid")
             }
             .font(.scaled(.caption, mac: 13))
             .foregroundStyle(.secondary)
@@ -1185,11 +1232,11 @@ struct OverviewScreen: View {
             #endif
             if !d.charges.isEmpty {
                 HStack(spacing: 0) {
-                    stat("扣款日", "\(groups.count) 天")
+                    stat("Charge Days", Fmt.plural(groups.count, "day"))
                     Divider().frame(height: Fmt.metric(28, mac: 36))
-                    stat("单日最多", "\(groups.values.map(\.count).max() ?? 0) 笔")
+                    stat("Busiest Day", Fmt.plural(groups.values.map(\.count).max() ?? 0, "charge"))
                     Divider().frame(height: Fmt.metric(28, mac: 36))
-                    stat("下一笔", next.map { Fmt.dayShort($0.date) } ?? "—")
+                    stat("Next Charge", next.map { Fmt.dayShort($0.date) } ?? "—")
                 }
                 .padding(.vertical, 8)
                 .background(Color.fillTertiary, in: .rect(cornerRadius: 12))
@@ -1202,9 +1249,9 @@ struct OverviewScreen: View {
         let isToday = day == today
         let past = day < today
         let paidOnly = !list.isEmpty && list.allSatisfy(\.prepaid)
-        let names = list.map(\.name).joined(separator: "、")
-        let description = list.isEmpty ? "无计划扣款"
-            : "\(list.count) 笔\(paidOnly ? "已付清" : "计划扣款")：\(names)\(!paidOnly && past ? "（计划日已过）" : "")"
+        let names = list.map(\.name).joined(separator: ", ")
+        let description = list.isEmpty ? "No scheduled charges"
+            : "\(Fmt.plural(list.count, paidOnly ? "paid charge" : "scheduled charge")): \(names)\(!paidOnly && past ? " (date passed)" : "")"
         return Button {
             selectedDay = selected ? nil : day
         } label: {
@@ -1236,8 +1283,8 @@ struct OverviewScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Fmt.dayShort(day)) \(Fmt.weekday(day))\(isToday ? "，今天" : "")，\(description)")
-        .accessibilityHint(selected ? "再点一次显示整月" : "筛选当天扣款")
+        .accessibilityLabel("\(Fmt.dayShort(day)) \(Fmt.weekday(day))\(isToday ? ", today" : ""), \(description)")
+        .accessibilityHint(selected ? "Tap again to show the full month" : "Filter to this day’s charges")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
@@ -1253,11 +1300,11 @@ struct OverviewScreen: View {
         let mixed = [paidCount, pastCount, upcomingCount].filter { $0 > 0 }.count > 1
         let tone: Color = paidCount > 0 && !mixed ? .teal : pastCount > 0 && !mixed ? .gray : Color.brand
         var parts: [String] = []
-        if upcomingCount > 0 { parts.append("\(upcomingCount) 笔计划扣款") }
-        if pastCount > 0 { parts.append("\(pastCount) 笔计划日已过") }
-        if paidCount > 0 { parts.append("\(paidCount) 笔已付清") }
-        let names = list.map(\.name).joined(separator: "、")
-        let description = list.isEmpty ? "无计划扣款" : "共 \(list.count) 笔（" + parts.joined(separator: "，") + "）：" + names
+        if upcomingCount > 0 { parts.append("\(upcomingCount) scheduled") }
+        if pastCount > 0 { parts.append("\(pastCount) date passed") }
+        if paidCount > 0 { parts.append("\(paidCount) paid") }
+        let names = list.map(\.name).joined(separator: ", ")
+        let description = list.isEmpty ? "No scheduled charges" : Fmt.plural(list.count, "charge") + " (" + parts.joined(separator: ", ") + "): " + names
         return Button {
             selectedDay = selected ? nil : day
         } label: {
@@ -1293,9 +1340,9 @@ struct OverviewScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MacTargetFeedback(shape: RoundedRectangle(cornerRadius: 10)))
-        .help(list.isEmpty ? Fmt.dayShort(day) : Fmt.dayShort(day) + "：" + description)
-        .accessibilityLabel("\(Fmt.dayShort(day)) \(Fmt.weekday(day))\(isToday ? "，今天" : "")\(selected ? "，已选中" : "")，\(description)")
-        .accessibilityHint(selected ? "再点一次显示整月" : "筛选当天扣款")
+        .help(list.isEmpty ? Fmt.dayShort(day) : Fmt.dayShort(day) + ": " + description)
+        .accessibilityLabel("\(Fmt.dayShort(day)) \(Fmt.weekday(day))\(isToday ? ", today" : "")\(selected ? ", selected" : ""), \(description)")
+        .accessibilityHint(selected ? "Tap again to show the full month" : "Filter to this day’s charges")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
     #endif
@@ -1309,7 +1356,7 @@ struct OverviewScreen: View {
 
     private func stat(_ term: String, _ value: String) -> some View {
         VStack(spacing: 2) {
-            Text(term).font(.scaled(.caption2, mac: 13)).foregroundStyle(.secondary)
+            Text(term).font(.scaled(.caption2, mac: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             Text(value).font(.scaled(.subheadline, mac: 16, weight: .semibold)).monospacedDigit()
         }
         .frame(maxWidth: .infinity)
@@ -1332,7 +1379,7 @@ struct OverviewScreen: View {
         return SurfaceCard {
             #if os(macOS)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("扣款明细").font(.system(size: 18, weight: .semibold)).lineLimit(1).fixedSize()
+                Text("Charges").font(.system(size: 18, weight: .semibold)).lineLimit(1).fixedSize()
                 if let day = selectedDay {
                     Text(Fmt.dayShort(day) + " " + Fmt.weekday(day))
                         .font(.system(size: 15, weight: .semibold))
@@ -1342,19 +1389,19 @@ struct OverviewScreen: View {
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 8)
-                Text(selectedDay == nil ? "\(shown.count) 笔" : "当天 \(shown.count) 笔")
+                Text(selectedDay == nil ? Fmt.plural(shown.count, "charge") : "\(Fmt.plural(shown.count, "charge")) that day")
                     .font(.system(size: 15)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(selectedDay.map { "扣款明细，" + Fmt.dayShort($0) + " " + Fmt.weekday($0) + "，当天 \(shown.count) 笔" } ?? "扣款明细，全月 \(shown.count) 笔")
+            .accessibilityLabel(selectedDay.map { "Charges, " + Fmt.dayShort($0) + " " + Fmt.weekday($0) + ", \(Fmt.plural(shown.count, "charge")) that day" } ?? "Charges, \(Fmt.plural(shown.count, "charge")) this month")
             #else
             HStack(alignment: .firstTextBaseline) {
-                Text("扣款明细").font(.scaled(.headline, mac: 18, weight: .semibold))
+                Text("Charges").font(.scaled(.headline, mac: 18, weight: .semibold))
                 if let day = selectedDay {
                     Text(Fmt.dayShort(day) + " " + Fmt.weekday(day)).font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(shown.count) 笔").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary).monospacedDigit()
+                Text(Fmt.plural(shown.count, "charge")).font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary).monospacedDigit()
             }
             #endif
             if shown.isEmpty {
@@ -1380,10 +1427,11 @@ struct OverviewScreen: View {
         VStack(spacing: 10) {
             Image(systemName: "calendar").font(.title2).foregroundStyle(.tertiary)
             if selectedDay != nil {
-                Text("这一天没有计划扣款").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
+                Text("No charges scheduled for this day").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
             } else if d.subscriptions.isEmpty && d.archived_prepaid.isEmpty && !store.demo {
                 Text(Fmt.addHint).font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
-                Button("查看示例") { Task { await store.setDemo(true) } }
+                Button("View Sample") { Task { await store.setDemo(true) } }
+                    .accessibilityIdentifier("overview.sample.open")
                     .macFont(14, .semibold)
                     #if os(macOS)
                     .buttonStyle(MacActionButtonStyle(tone: .accent, rank: .primary))
@@ -1391,11 +1439,11 @@ struct OverviewScreen: View {
                     .buttonStyle(.glass)
                     #endif
             } else if d.subscriptions.isEmpty && store.demo {
-                Text("示例账本暂无数据").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
+                Text("The sample ledger has no data").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
             } else {
                 Text(d.subscriptions.isEmpty && !d.archived_prepaid.isEmpty
-                     ? "这里只有已付清的订阅，可在「全部」中查看或管理。"
-                     : "这个月没有计划扣款。")
+                     ? "Only paid-up subscriptions are here. View or manage them in All Subscriptions."
+                     : "No charges scheduled this month.")
                     .font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
         }
@@ -1440,11 +1488,11 @@ struct AllScreen: View {
         .scrollIndicators(Fmt.hidesScrollIndicators ? .hidden : .automatic)
         .dismissKeyboardOnScroll()
         .refreshable { await store.refresh() }
-        .confirmationDialog("删除订阅", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { sub in
-            Button("确认删除", role: .destructive) { delete(sub) }
-            Button("保留", role: .cancel) {}
+        .confirmationDialog("Delete Subscription", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { sub in
+            Button("Delete", role: .destructive) { delete(sub) }
+            Button("Keep", role: .cancel) {}
         } message: { sub in
-            Text("删除「\(sub.name)」？\(sub.prepaid ? "这笔已付清记录及其有效期、入账展示会在所有月份一并移除" : "它在所有月份的扣款计划都会一并移除")，删除后无法撤销。")
+            Text("Delete “\(sub.name)”? \(sub.prepaid ? "This one-time payment record, with its validity period and bill entry, will be removed from every month." : "Its charge schedule will be removed from every month.") This can’t be undone.")
         }
         #if os(macOS)
         .onChange(of: store.demo) { clearNarrowing() }
@@ -1512,14 +1560,14 @@ struct AllScreen: View {
 
     private func emptyMessage(_ d: Dashboard) -> String {
         let hasQuery = !query.isEmpty
-        if !hasQuery && filterCount == 0 { return store.demo ? "示例账本暂无数据" : Fmt.addHint }
+        if !hasQuery && filterCount == 0 { return store.demo ? "The sample ledger has no data" : Fmt.addHint }
         let archivedHits = matches(d.archived_prepaid, d).count
-        let elsewhere = archivedHits > 0 ? "下方「未展示的已付清订阅」中有 \(archivedHits) 个符合。" : ""
+        let elsewhere = archivedHits > 0 ? " \(Fmt.plural(archivedHits, "subscription")) in “Paid Subscriptions Not Shown” below \(archivedHits == 1 ? "matches" : "match")." : ""
         if filterCount == 0 {
-            return "没有匹配「\(query)」的订阅。可以试试名称、分类、付款方式名称或卡片尾号。" + elsewhere
+            return "No subscriptions match “\(query)”. Try a name, category, payment method name or card ending." + elsewhere
         }
-        let lead = hasQuery ? "没有同时匹配「\(query)」和当前 \(filterCount) 个筛选条件的订阅。" : "没有符合当前 \(filterCount) 个筛选条件的订阅。"
-        return lead + (elsewhere.isEmpty ? "可以放宽或清除部分条件。" : elsewhere)
+        let lead = hasQuery ? "No subscriptions match “\(query)” and the current \(Fmt.plural(filterCount, "filter"))." : "No subscriptions match the current \(Fmt.plural(filterCount, "filter"))."
+        return lead + (elsewhere.isEmpty ? " Try loosening or clearing some conditions." : elsewhere)
     }
 
     private func header(_ d: Dashboard) -> some View {
@@ -1531,8 +1579,8 @@ struct AllScreen: View {
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
         return layout {
             HStack(alignment: .center, spacing: 10) {
-                Text("全部订阅").font(.largeTitle.bold())
-                Text("\(d.subscriptions.count) 个")
+                Text("All Subscriptions").font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                Text("\(d.subscriptions.count)").accessibilityLabel(Fmt.plural(d.subscriptions.count, "subscription"))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -1544,7 +1592,7 @@ struct AllScreen: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .accessibilityLabel(scheme == .dark ? "切换到浅色主题" : "切换到深色主题")
+                .accessibilityLabel(scheme == .dark ? "Switch to light theme" : "Switch to dark theme")
                 #endif
             }
             TransferControls()
@@ -1594,7 +1642,7 @@ struct AllScreen: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("搜索名称、分类、付款方式、尾号或备注", text: $query)
+            TextField("Search name, category, payment method, card ending or notes", text: $query)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .searchFieldTraits()
@@ -1604,11 +1652,11 @@ struct AllScreen: View {
                 #endif
             if !query.isEmpty {
                 #if os(macOS)
-                MacIconAction(kind: .clear, label: "清空搜索", help: "清空搜索（Esc）") { query = "" }
+                MacIconAction(kind: .clear, label: "Clear Search", help: "Clear search (Esc)") { query = "" }
                 #else
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("清空搜索")
+                    .accessibilityLabel("Clear Search")
                 #endif
             }
         }
@@ -1622,7 +1670,7 @@ struct AllScreen: View {
         #endif
         #if os(macOS)
         .frame(maxWidth: 560, alignment: .leading)
-        .help("搜索订阅（⌘F），Esc 清空")
+        .help("Search subscriptions (⌘F). Press Esc to clear.")
         #endif
     }
 
@@ -1642,11 +1690,11 @@ struct AllScreen: View {
                 if narrowed && !d.subscriptions.isEmpty {
                     #if os(macOS)
                     MacLabeledAction(kind: .clear,
-                                     title: filterCount > 0 && !query.isEmpty ? "清除搜索和筛选" : filterCount > 0 ? "清除筛选" : "清空搜索",
+                                     title: filterCount > 0 && !query.isEmpty ? "Clear Search and Filters" : filterCount > 0 ? "Clear Filters" : "Clear Search",
                                      action: clearNarrowing)
                         .accessibilityIdentifier("all.clearNarrowing")
                     #else
-                    Button(filterCount > 0 && !query.isEmpty ? "清除搜索和筛选" : filterCount > 0 ? "清除筛选" : "清空搜索",
+                    Button(filterCount > 0 && !query.isEmpty ? "Clear Search and Filters" : filterCount > 0 ? "Clear Filters" : "Clear Search",
                            action: clearNarrowing)
                         .accessibilityIdentifier("all.clearNarrowing")
                     #endif
@@ -1684,14 +1732,14 @@ struct AllScreen: View {
     @ViewBuilder private func archived(_ d: Dashboard) -> some View {
         let items = matches(d.archived_prepaid, d)
         VStack(alignment: .leading, spacing: 6) {
-            Text(Fmt.monthCompact(d.month) + "未展示的已付清订阅").font(.headline)
-            Text(narrowed ? "不在所选月份有效期内的已付清订阅中，有 \(items.count) / \(d.archived_prepaid.count) 个符合当前搜索与筛选。"
-                          : "不在所选月份有效期内（已过期或尚未生效）的已付清订阅，可在这里编辑、删除。")
+            Text("Paid Subscriptions Not Shown for " + Fmt.monthTitle(d.month)).font(.headline)
+            Text(narrowed ? "\(items.count) of \(d.archived_prepaid.count) paid subscriptions outside the selected month’s validity period match the current search and filters."
+                          : "Paid subscriptions outside the selected month’s validity period (expired or not yet active) can be edited or deleted here.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.top, 8)
         if items.isEmpty {
-            Text("没有匹配的已付清订阅。").font(.subheadline).foregroundStyle(.secondary)
+            Text("No matching paid subscriptions.").font(.subheadline).foregroundStyle(.secondary)
         } else {
             cards(items, d)
         }
@@ -1836,13 +1884,20 @@ struct MetaPill: View {
 struct PaymentBadge: View {
     let method: Payment
     var size: CGFloat = 16
+    /// Lets the payment name and card ending wrap onto up to three lines (Mac subscription cards).
+    var wraps = false
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: wraps ? .top : .center, spacing: 6) {
             PaymentIconView(kind: method.kind, network: method.network, size: size)
                 .frame(width: size * 1.5, height: size)
             #if os(macOS)
             // 过长时从中间省略，保留开头的卡名与结尾的组织、尾号；全称见悬停与读屏。
-            Text(Fmt.paymentLine(method)).lineLimit(1).truncationMode(.middle).help(Fmt.paymentLine(method))
+            Text(Fmt.paymentLine(method))
+                .lineLimit(wraps ? 3 : 1)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: wraps)
+                .help(Fmt.paymentLine(method))
             #else
             Text(Fmt.paymentLine(method)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             #endif
@@ -1944,7 +1999,7 @@ struct ChargeRow: View {
         let display = d.display_currency
         let status = Fmt.status(of: charge, today: d.today)
         let note: String? = charge.currency != display
-            ? (charge.converted_amount.map { "≈ \(display) \(Fmt.amount($0, display, d.currencies)) · 估算" } ?? "未换算 · 未计入合计")
+            ? (charge.converted_amount.map { "≈ \(display) \(Fmt.amount($0, display, d.currencies)) · estimate" } ?? "Not converted · excluded from total")
             : nil
         let noteColor: Color = charge.converted_amount == nil ? Color.orange : Color.secondary
         let meta = HStack(spacing: 8) {
@@ -1954,13 +2009,13 @@ struct ChargeRow: View {
                     .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             }
             if total > 1 {
-                Text("第 \(index)/\(total) 笔").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                Text("Charge \(index) of \(total)").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         var spoken = [Fmt.dayShort(charge.date) + " " + Fmt.weekday(charge.date), charge.name,
                       charge.currency + " " + charge.amount, status.label]
-        if let method = charge.payment_method { spoken.append("付款方式 " + Fmt.paymentLine(method)) }
-        if total > 1 { spoken.append("本月第 \(index)/\(total) 笔") }
+        if let method = charge.payment_method { spoken.append("Payment method " + Fmt.paymentLine(method)) }
+        if total > 1 { spoken.append("Charge \(index) of \(total) this month") }
         if let note { spoken.append(note) }
         return HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 0) {
@@ -1996,7 +2051,7 @@ struct ChargeRow: View {
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(spoken.joined(separator: "，"))
+        .accessibilityLabel(spoken.joined(separator: ", "))
     }
     #endif
 
@@ -2005,7 +2060,7 @@ struct ChargeRow: View {
         let display = d.display_currency
         let status = Fmt.status(of: charge, today: d.today)
         let note: String? = charge.currency != display
-            ? (charge.converted_amount.map { "≈ \(display) \(Fmt.amount($0, display, d.currencies)) · 估算" } ?? "未换算 · 未计入合计")
+            ? (charge.converted_amount.map { "≈ \(display) \(Fmt.amount($0, display, d.currencies)) · estimate" } ?? "Not converted · excluded from total")
             : nil
         let pills = HStack(spacing: 6) {
             StatusTag(info: status)
@@ -2050,7 +2105,7 @@ struct ChargeRow: View {
                         if let method = charge.payment_method {
                             PaymentBadge(method: method, size: Fmt.metric(16, mac: 18))
                         }
-                        if total > 1 { Text("本月第 \(index)/\(total) 笔") }
+                        if total > 1 { Text("Charge \(index) of \(total) this month") }
                         Spacer(minLength: 0)
                     }
                     .font(.scaled(.caption, mac: 13))
@@ -2060,8 +2115,8 @@ struct ChargeRow: View {
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(Fmt.dayShort(charge.date)) \(Fmt.weekday(charge.date))，\(charge.name)，\(charge.currency) \(charge.amount)，\(status.label)"
-                            + (charge.payment_method.map { "，付款方式 " + Fmt.paymentLine($0) } ?? ""))
+        .accessibilityLabel("\(Fmt.dayShort(charge.date)) \(Fmt.weekday(charge.date)), \(charge.name), \(charge.currency) \(charge.amount), \(status.label)"
+                            + (charge.payment_method.map { ", payment method " + Fmt.paymentLine($0) } ?? ""))
     }
 }
 
@@ -2100,8 +2155,8 @@ struct SubscriptionCard: View {
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .danger, bordered: false, soft: true))
                 .disabled(readonly)
-                .help("删除（会先确认）")
-                .accessibilityLabel("删除 " + sub.name)
+                .help("Delete (asks for confirmation first)")
+                .accessibilityLabel("Delete " + sub.name)
             }
             .cardHint(readonly)
             VStack(alignment: .leading, spacing: 8) {
@@ -2130,16 +2185,16 @@ struct SubscriptionCard: View {
             .cardHint(readonly)
             Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow(alignment: .top) {
-                    field("周期", Fmt.cycle(sub), sub.prepaid ? (sub.include_in_bill ? "计入付款当月账单" : "仅展示，不计入账单") : nil)
+                    field("Cycle", Fmt.cycle(sub), sub.prepaid ? (sub.include_in_bill ? "Counts toward the payment month’s bill" : "Display only; not in the bill") : nil)
                     if sub.prepaid {
-                        field("付款日", Fmt.dayFull(sub.renewal_date) + " " + Fmt.weekday(sub.renewal_date), "无自动扣款")
+                        field("Paid On", Fmt.dayFull(sub.renewal_date) + " " + Fmt.weekday(sub.renewal_date), "No automatic charge")
                     } else {
-                        field("下次扣款", sub.next_date.map { Fmt.dayFull($0) + " " + Fmt.weekday($0) } ?? "—",
-                              "起算 " + Fmt.dayFull(sub.renewal_date))
+                        field("Next Charge", sub.next_date.map { Fmt.dayFull($0) + " " + Fmt.weekday($0) } ?? "—",
+                              "Starts " + Fmt.dayFull(sub.renewal_date))
                     }
                 }
                 GridRow(alignment: .top) {
-                    field(sub.prepaid ? "有效期至" : "到期日", sub.end_date.map(Fmt.dayFull) ?? "持续", nil)
+                    field(sub.prepaid ? "Valid Until" : "End Date", sub.end_date.map(Fmt.dayFull) ?? "Ongoing", nil)
                     paymentField
                 }
             }
@@ -2148,7 +2203,7 @@ struct SubscriptionCard: View {
                 Text(sub.notes).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(3)
             }
             if !sub.reminder_dates.isEmpty {
-                Label("提醒 " + sub.reminder_dates.map(Fmt.dayShort).joined(separator: "、"), systemImage: "bell")
+                Label("Reminders: " + sub.reminder_dates.map(Fmt.dayShort).joined(separator: ", "), systemImage: "bell")
                     .font(.system(size: 14)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -2157,13 +2212,13 @@ struct SubscriptionCard: View {
                 Button(action: onEdit) {
                     HStack(spacing: 6) {
                         MacGlyph(kind: .edit, size: 15)
-                        Text("编辑").font(.system(size: 14, weight: .medium))
+                        Text("Edit").font(.system(size: 14, weight: .medium))
                     }
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .primary))
                 .disabled(readonly)
-                .help("编辑（也可双击卡片）")
-                .accessibilityLabel("编辑 " + sub.name)
+                .help("Edit (or double-click the card)")
+                .accessibilityLabel("Edit " + sub.name)
             }
         }
         .overlay {
@@ -2175,8 +2230,8 @@ struct SubscriptionCard: View {
         .onTapGesture(count: 2) { if !readonly { onEdit() } }
         .contextMenu {
             if !readonly {
-                Button("编辑", systemImage: "pencil", action: onEdit)
-                Button("删除", systemImage: "trash", role: .destructive, action: onDelete)
+                Button("Edit", systemImage: "pencil", action: onEdit)
+                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             }
         }
     }
@@ -2209,16 +2264,16 @@ struct SubscriptionCard: View {
             .cardHint(readonly)
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                 GridRow {
-                    field("周期", Fmt.cycle(sub), sub.prepaid ? (sub.include_in_bill ? "计入付款当月账单" : "仅展示，不计入账单") : nil)
+                    field("Cycle", Fmt.cycle(sub), sub.prepaid ? (sub.include_in_bill ? "Counts toward the payment month’s bill" : "Display only; not in the bill") : nil)
                     if sub.prepaid {
-                        field("付款日", Fmt.dayFull(sub.renewal_date) + " " + Fmt.weekday(sub.renewal_date), "无自动扣款")
+                        field("Paid On", Fmt.dayFull(sub.renewal_date) + " " + Fmt.weekday(sub.renewal_date), "No automatic charge")
                     } else {
-                        field("下次扣款", sub.next_date.map { Fmt.dayFull($0) + " " + Fmt.weekday($0) } ?? "—",
-                              "起算 " + Fmt.dayFull(sub.renewal_date))
+                        field("Next Charge", sub.next_date.map { Fmt.dayFull($0) + " " + Fmt.weekday($0) } ?? "—",
+                              "Starts " + Fmt.dayFull(sub.renewal_date))
                     }
                 }
                 GridRow {
-                    field(sub.prepaid ? "有效期至" : "到期日", sub.end_date.map(Fmt.dayFull) ?? "持续", nil)
+                    field(sub.prepaid ? "Valid Until" : "End Date", sub.end_date.map(Fmt.dayFull) ?? "Ongoing", nil)
                     paymentField
                 }
             }
@@ -2227,7 +2282,7 @@ struct SubscriptionCard: View {
                 Text(sub.notes).font(.scaled(.footnote, mac: 14)).foregroundStyle(.secondary).lineLimit(3)
             }
             if !sub.reminder_dates.isEmpty {
-                Label("提醒 " + sub.reminder_dates.map(Fmt.dayShort).joined(separator: "、"), systemImage: "bell")
+                Label("Reminders: " + sub.reminder_dates.map(Fmt.dayShort).joined(separator: ", "), systemImage: "bell")
                     .font(.scaled(.footnote, mac: 14)).foregroundStyle(.secondary)
             }
             if Self.fillsGridRow { Spacer(minLength: 0) }
@@ -2245,8 +2300,8 @@ struct SubscriptionCard: View {
         #endif
         .contextMenu {
             if !readonly {
-                Button("编辑", systemImage: "pencil", action: onEdit)
-                Button("删除", systemImage: "trash", role: .destructive, action: onDelete)
+                Button("Edit", systemImage: "pencil", action: onEdit)
+                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             }
         }
     }
@@ -2258,36 +2313,36 @@ struct SubscriptionCard: View {
         #if os(macOS)
         HStack(spacing: 8) {
             Spacer(minLength: 0)
-            Button(action: onEdit) { Label("编辑", systemImage: "pencil") }
+            Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
                 .font(.system(size: 14, weight: .medium))
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
                 .tint(.brand)
-                .help("编辑（也可双击卡片）")
-                .accessibilityLabel("编辑 " + sub.name)
-            Button(role: .destructive, action: onDelete) { Label("删除", systemImage: "trash") }
+                .help("Edit (or double-click the card)")
+                .accessibilityLabel("Edit " + sub.name)
+            Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
                 .font(.system(size: 14))
                 .buttonStyle(.bordered)
                 .controlSize(.regular)
                 .tint(Color.adaptive(light: (0.65, 0.08, 0.14), dark: (1, 0.62, 0.61)))
-                .help("删除（会先确认）")
-                .accessibilityLabel("删除 " + sub.name)
+                .help("Delete (asks for confirmation first)")
+                .accessibilityLabel("Delete " + sub.name)
         }
         #else
         HStack(spacing: 10) {
             Button(action: onEdit) {
-                Label("编辑", systemImage: "pencil").fontWeight(.semibold).frame(maxWidth: .infinity)
+                Label("Edit", systemImage: "pencil").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
             .tint(.brand)
-            .accessibilityLabel("编辑 " + sub.name)
+            .accessibilityLabel("Edit " + sub.name)
             // 删除降为次要的图标按钮：仍可直接看见并点按，点按后照旧弹出确认。
             Button(role: .destructive, action: onDelete) {
                 Image(systemName: "trash").font(.body.weight(.medium)).frame(width: 24)
             }
             .buttonStyle(.glass)
             .tint(.red)
-            .accessibilityLabel("删除 " + sub.name)
+            .accessibilityLabel("Delete " + sub.name)
         }
         .controlSize(.large)
         #endif
@@ -2305,17 +2360,17 @@ struct SubscriptionCard: View {
     /// 第四项：付款方式（带付款 logo），未设置时显示「未设置」。
     private var paymentField: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("付款方式").font(.scaled(.caption, mac: 14)).foregroundStyle(.secondary)
+            Text("Payment Method").font(.scaled(.caption, mac: 14)).foregroundStyle(.secondary)
             if let method = sub.payment_method {
-                PaymentBadge(method: method, size: Fmt.metric(18, mac: 20)).font(.scaled(.subheadline, mac: 16))
+                PaymentBadge(method: method, size: Fmt.metric(18, mac: 20), wraps: true).font(.scaled(.subheadline, mac: 16))
             } else {
-                Text("未设置").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
+                Text("Not Set").font(.scaled(.subheadline, mac: 15)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("付款方式")
-        .accessibilityValue(sub.payment_method.map(Fmt.paymentLine) ?? "未设置")
+        .accessibilityLabel("Payment Method")
+        .accessibilityValue(sub.payment_method.map(Fmt.paymentLine) ?? "Not Set")
     }
 
     private func field(_ title: String, _ value: String, _ note: String?) -> some View {
@@ -2323,7 +2378,12 @@ struct SubscriptionCard: View {
             Text(title).font(.scaled(.caption, mac: 14)).foregroundStyle(.secondary)
             Text(value).font(.scaled(.subheadline, mac: 16)).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
-            if let note { Text(note).font(.scaled(.caption, mac: 13)).foregroundStyle(.secondary) }
+            if let note {
+                Text(note).font(.scaled(.caption, mac: 13)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -2342,12 +2402,12 @@ struct MonthPicker: View {
             VStack(spacing: 16) {
                 HStack {
                     Button { year -= 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                        .accessibilityLabel("上一年")
+                        .accessibilityLabel("Previous Year")
                     Spacer()
-                    Text(verbatim: "\(year) 年").font(.title3.bold()).monospacedDigit()
+                    Text(verbatim: String(year)).font(.title3.bold()).monospacedDigit()
                     Spacer()
                     Button { year += 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                        .accessibilityLabel("下一年")
+                        .accessibilityLabel("Next Year")
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                     ForEach(1...12, id: \.self) { number in
@@ -2358,7 +2418,7 @@ struct MonthPicker: View {
                             onPick(value)
                             dismiss()
                         } label: {
-                            Text("\(number) 月")
+                            Text(Fmt.monthName(number, short: true))
                                 .font(.body.weight(selected || current ? .semibold : .regular))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .foregroundStyle(selected ? Color.white : current ? Color.brand : Color.primary)
@@ -2372,14 +2432,14 @@ struct MonthPicker: View {
                 Spacer(minLength: 0)
             }
             .padding(20)
-            .navigationTitle("选择月份")
+            .navigationTitle("Choose Month")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", systemImage: "xmark") { dismiss() }
+                    Button("Close", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("本月") {
+                    Button("This Month") {
                         onPick(String(today.prefix(7)))
                         dismiss()
                     }

@@ -22,6 +22,27 @@ enum MacAction {
     }
 }
 
+/// The product UI is English-only. App-drawn controls such as date pickers read these environment values
+/// instead of the Mac's language and region. The time zone still follows the system; system panels
+/// (open/save, share, permission prompts) are not touched and stay native.
+enum MacEnglish {
+    static let locale = Locale(identifier: "en_US")
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }
+}
+
+extension View {
+    func macEnglish() -> some View {
+        environment(\.locale, MacEnglish.locale)
+            .environment(\.calendar, MacEnglish.calendar)
+            .environment(\.timeZone, .autoupdatingCurrent)
+    }
+}
+
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -69,24 +90,24 @@ struct MacLedgerCommands: Commands {
     @FocusedValue(\.ledgerScope) private var scope
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("新增订阅") { MacAction.post(.macNewSubscription) }.keyboardShortcut("n").disabled(scope?.editable != true)
-            Button("立即保存") { MacAction.post(.macSaveNow) }.keyboardShortcut("s").disabled(scope?.editable != true)
+            Button("Add Subscription") { MacAction.post(.macNewSubscription) }.keyboardShortcut("n").disabled(scope?.editable != true)
+            Button("Save Now") { MacAction.post(.macSaveNow) }.keyboardShortcut("s").disabled(scope?.editable != true)
         }
-        CommandMenu("账本") {
-            Button("纵览") { MacAction.post(.macShowTab, AppTab.overview.rawValue) }.keyboardShortcut("1").disabled(scope == nil)
-            Button("全部") { MacAction.post(.macShowTab, AppTab.all.rawValue) }.keyboardShortcut("2").disabled(scope == nil)
+        CommandMenu("Ledger") {
+            Button("Overview") { MacAction.post(.macShowTab, AppTab.overview.rawValue) }.keyboardShortcut("1").disabled(scope == nil)
+            Button("All Subscriptions") { MacAction.post(.macShowTab, AppTab.all.rawValue) }.keyboardShortcut("2").disabled(scope == nil)
             Divider()
-            Button("上个月") { MacAction.post(.macShiftMonth, -1) }.keyboardShortcut("[").disabled(scope?.tab != .overview)
-            Button("下个月") { MacAction.post(.macShiftMonth, 1) }.keyboardShortcut("]").disabled(scope?.tab != .overview)
-            Button("回到本月") { MacAction.post(.macShiftMonth, 0) }.keyboardShortcut("t").disabled(scope?.tab != .overview)
+            Button("Previous Month") { MacAction.post(.macShiftMonth, -1) }.keyboardShortcut("[").disabled(scope?.tab != .overview)
+            Button("Next Month") { MacAction.post(.macShiftMonth, 1) }.keyboardShortcut("]").disabled(scope?.tab != .overview)
+            Button("Go to This Month") { MacAction.post(.macShiftMonth, 0) }.keyboardShortcut("t").disabled(scope?.tab != .overview)
             Divider()
-            Button("搜索订阅") { MacAction.post(.macFocusSearch) }.keyboardShortcut("f").disabled(scope == nil)
-            Button("付款方式…") { MacAction.post(.macManagePayments) }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(scope == nil)
+            Button("Search Subscriptions") { MacAction.post(.macFocusSearch) }.keyboardShortcut("f").disabled(scope == nil)
+            Button("Payment Methods…") { MacAction.post(.macManagePayments) }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(scope == nil)
             // 仅在需要用本地文件向桌面小组件提供数据时显示。
             if WidgetSnapshot.usesDownloadsFolder {
-                Button("桌面小组件…") { MacAction.post(.macWidgetSettings) }
+                Button("Desktop Widget…") { MacAction.post(.macWidgetSettings) }
             }
-            Button("切换深浅主题") { MacAction.post(.macToggleTheme) }.keyboardShortcut("l", modifiers: [.command, .option])
+            Button("Toggle Light/Dark Theme") { MacAction.post(.macToggleTheme) }.keyboardShortcut("l", modifiers: [.command, .option])
         }
     }
 }
@@ -98,6 +119,7 @@ struct MacRootView: View {
     @State private var editor: EditorTarget?
     @State private var showPayments = false
     @State private var showWidget = false
+    @State private var contentWidth: CGFloat = 1200
 
     @Environment(\.colorScheme) private var scheme
 
@@ -120,19 +142,22 @@ struct MacRootView: View {
             .clipped()
         }
         .frame(minWidth: 560, minHeight: 380)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         .toolbar { toolbarContent }
         .sheet(item: $editor) { target in
             SubscriptionEditor(subscription: target.subscription)
                 .environmentObject(store)
+                .macEnglish()
                 .frame(minWidth: 560, idealWidth: 600, minHeight: 640, idealHeight: 760)
         }
         .sheet(isPresented: $showPayments) {
             PaymentManager()
                 .environmentObject(store)
+                .macEnglish()
                 .frame(minWidth: 520, idealWidth: 580)
         }
         .sheet(isPresented: $showWidget) {
-            MacWidgetSheet().environmentObject(store)
+            MacWidgetSheet().environmentObject(store).macEnglish()
         }
         .focusedSceneValue(\.ledgerScope, store.dashboard != nil && editor == nil && !showPayments && !showWidget ? MacCommandScope(tab: tab, editable: !store.demo) : nil)
         .modifier(LedgerLifecycle())
@@ -157,7 +182,7 @@ struct MacRootView: View {
                     Text(verbatim: "v" + version)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("版本 \(version)")
+                        .accessibilityLabel("Version \(version)")
                 }
             }
             .fixedSize()
@@ -165,19 +190,19 @@ struct MacRootView: View {
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .principal) {
-            MacTabSwitcher(tab: $tab)
+            MacTabSwitcher(tab: $tab, compact: contentWidth < 720)
                 .modifier(MacToolbarSurface(scheme: scheme))
                 .disabled(store.dashboard == nil)
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {
             HStack(spacing: 2) {
-                toolbarAction(.plus, "新增订阅", "新增订阅（⌘N）", action: addSubscription)
+                toolbarAction(.plus, "Add Subscription", "Add Subscription (⌘N)", action: addSubscription)
                     .disabled(!canAdd)
                     .accessibilityIdentifier("bottom.add")
-                toolbarAction(.theme, "切换深浅主题", "切换深浅主题（⌥⌘L）", action: store.toggleTheme)
+                toolbarAction(.theme, "Toggle Light/Dark Theme", "Toggle Light/Dark Theme (⌥⌘L)", action: store.toggleTheme)
                     .accessibilityIdentifier("toolbar.theme")
-                    .accessibilityValue(scheme == .dark ? "深色" : "浅色")
+                    .accessibilityValue(scheme == .dark ? "Dark" : "Light")
             }
             .padding(3)
             .accessibilityElement(children: .contain)
@@ -272,28 +297,30 @@ private struct MacToolbarSurface: ViewModifier {
 
 struct MacTabSwitcher: View {
     @Binding var tab: AppTab
+    var compact = false
     @Environment(\.colorScheme) private var scheme
     @Namespace private var selection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 2) {
-            item(.overview, "纵览", .calendar, .calendarOn, "⌘1")
-            item(.all, "全部", .grid, .gridOn, "⌘2")
+            item(.overview, "Overview", "Overview", .calendar, .calendarOn, "⌘1")
+            item(.all, "All Subscriptions", "All", .grid, .gridOn, "⌘2")
         }
         .padding(3)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("页面")
+        .accessibilityLabel("Sections")
         .accessibilityIdentifier("bottom.tabs")
     }
 
-    private func item(_ value: AppTab, _ title: String, _ glyph: MacGlyphKind, _ glyphOn: MacGlyphKind, _ shortcut: String) -> some View {
+    private func item(_ value: AppTab, _ title: String, _ short: String, _ glyph: MacGlyphKind, _ glyphOn: MacGlyphKind, _ shortcut: String) -> some View {
         let active = tab == value
         return Button { tab = value } label: {
             HStack(spacing: 6) {
                 MacGlyph(kind: active ? glyphOn : glyph, size: 16)
-                Text(title)
+                Text(compact ? short : title)
                     .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
                     .fixedSize()
             }
             .padding(.horizontal, 14)
@@ -308,7 +335,7 @@ struct MacTabSwitcher: View {
         }
         .buttonStyle(MacTargetFeedback(shape: Capsule()))
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: active)
-        .help(title + "（" + shortcut + "）")
+        .help(title + " (" + shortcut + ")")
         .accessibilityLabel(title)
         .accessibilityIdentifier("bottom." + value.rawValue)
         .accessibilityAddTraits(active ? [.isSelected] : [])
@@ -333,19 +360,19 @@ struct MacWidgetSheet: View {
                     .frame(width: 40, height: 40)
                     .background(Color.brand.opacity(0.14), in: .rect(cornerRadius: 11))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("桌面小组件").font(.system(size: 18, weight: .bold))
-                    Text(enabled ? "已开启 · 主应用共享排期" : "未开启")
+                    Text("Desktop Widget").font(.system(size: 18, weight: .bold))
+                    Text(enabled ? "On · Schedule shared with the app" : "Off")
                         .font(.system(size: 14))
                         .foregroundStyle(enabled ? Color.brand : Color.secondary)
                 }
             }
-            Text("开启后，CheckSub 会把订阅名称和排期保存在「下载/CheckSub Widget」，供桌面小组件读取。账单金额、付款方式和备注保留在账本中。")
+            Text("When on, CheckSub saves subscription names and schedules to “Downloads/CheckSub Widget” for the desktop widget to read. Amounts, payment methods and notes stay in your ledger.")
                 .font(.system(size: 15))
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
-                Label("保存位置：下载/CheckSub Widget", systemImage: "folder")
-                Label("保存内容：订阅名称、周期、续费日和到期日，账本变化后自动更新。", systemImage: "doc.text")
-                Label("若小组件一直没有数据，请在系统设置中检查下载文件夹权限，返回此处重新同步。", systemImage: "info.circle")
+                Label("Location: Downloads/CheckSub Widget", systemImage: "folder")
+                Label("Contents: subscription names, billing cycles, renewal dates and end dates. Updates automatically when your ledger changes.", systemImage: "doc.text")
+                Label("If the widget stays empty, check Downloads folder access in System Settings, then come back and sync again.", systemImage: "info.circle")
             }
             .font(.system(size: 14))
             .foregroundStyle(.secondary)
@@ -353,15 +380,15 @@ struct MacWidgetSheet: View {
             if let result { Text(result).font(.callout).fixedSize(horizontal: false, vertical: true) }
             Divider()
             HStack {
-                Button("完成") { dismiss() }
+                Button("Done") { dismiss() }
                     .controlSize(.large)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 if enabled {
-                    Button("重新同步") { set(true) }
-                    Button("关闭并清除…", role: .destructive) { confirmOff = true }
+                    Button("Sync Again") { set(true) }
+                    Button("Turn Off and Clear…", role: .destructive) { confirmOff = true }
                 } else {
-                    Button("开启本地小组件") { set(true) }
+                    Button("Turn On Local Widget") { set(true) }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 }
@@ -369,20 +396,20 @@ struct MacWidgetSheet: View {
         }
         .padding(24)
         .frame(width: 480)
-        .confirmationDialog("关闭并清除小组件数据？", isPresented: $confirmOff, titleVisibility: .visible) {
-            Button("关闭并清除", role: .destructive) { set(false) }
-            Button("保留", role: .cancel) {}
+        .confirmationDialog("Turn Off and Clear Widget Data?", isPresented: $confirmOff, titleVisibility: .visible) {
+            Button("Turn Off and Clear", role: .destructive) { set(false) }
+            Button("Keep", role: .cancel) {}
         } message: {
-            Text("将停止更新，并删除「下载/CheckSub Widget」里的订阅名称和排期，桌面小组件不会再更新。账本中的订阅不受影响。")
+            Text("Updates will stop, and the subscription names and schedules in “Downloads/CheckSub Widget” will be deleted, so the desktop widget stops updating. Subscriptions in your ledger aren’t affected.")
         }
     }
 
     private func set(_ on: Bool) {
         do {
             try store.setLocalWidgetEnabled(on)
-            result = on ? "排期文件已就绪，已请求 macOS 刷新小组件。" : "已关闭排期共享。"
+            result = on ? "Schedule files are ready. macOS has been asked to refresh the widget." : "Schedule sharing is off."
         } catch {
-            result = "无法更新小组件共享：" + error.localizedDescription
+            result = "Couldn’t update widget sharing: " + error.localizedDescription
         }
     }
 }

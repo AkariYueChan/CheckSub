@@ -107,7 +107,7 @@ final class WidgetIntegrationTests: XCTestCase {
                         missingMessage: String = UpcomingCopy.notSynced()) throws -> CGImage {
         let size = customSize ?? CGSize(width: 344, height: family == .systemLarge ? 344 : 164)
         let view = UpcomingContent(entry: entry, family: family, fullColor: fullColor, missingMessage: missingMessage)
-            .environment(\.locale, Locale(identifier: "zh-Hans"))
+            .environment(\.locale, Locale(identifier: "en_US"))
             .environment(\.colorScheme, scheme)
             .frame(width: size.width, height: size.height)
             .background(Palette(scheme: scheme).background)
@@ -123,15 +123,27 @@ final class WidgetIntegrationTests: XCTestCase {
         return image
     }
 
+    /// Vision sometimes returns Cyrillic or Greek look-alikes inside Latin words (ECHO came back as "еcho").
+    /// Fold them to Latin per observation so matching depends on the rendered word, not on the OCR script guess.
+    private static func latinized(_ text: String) -> String {
+        let fold: [UInt32: Character] = [0x430: "a", 0x435: "e", 0x43E: "o", 0x440: "p", 0x441: "c", 0x445: "x", 0x443: "y",
+                                         0x456: "i", 0x43A: "k", 0x455: "s", 0x458: "j", 0x501: "d", 0x4BB: "h", 0x3BF: "o"]
+        var result = ""
+        for scalar in text.lowercased().unicodeScalars where !scalar.properties.isWhitespace {
+            result.append(fold[scalar.value] ?? Character(scalar))
+        }
+        return result
+    }
+
     private func recognizedLines(_ image: CGImage) throws -> [(text: String, box: CGRect)] {
         let request = VNRecognizeTextRequest()
-        request.recognitionLanguages = ["zh-Hans", "en-US"]
+        request.recognitionLanguages = ["en-US"]
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: image).perform([request])
         return try XCTUnwrap(request.results).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
-            return (text.lowercased().filter { !$0.isWhitespace }, observation.boundingBox)
+            return (WidgetIntegrationTests.latinized(text), observation.boundingBox)
         }
     }
 
@@ -142,7 +154,7 @@ final class WidgetIntegrationTests: XCTestCase {
     @MainActor
     func testBothWidgetSizesRenderRealRowsAndOverflow() throws {
         let date = try instant("2027-06-10T12:00:00Z")
-        let names = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL", "INDIA", "JULIET",
+        let names = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "RIVER", "FOXTROT", "GOLF", "HOTEL", "INDIA", "JULIET",
                      "KILO", "LIMA", "MANGO", "NOVA", "OSCAR", "PIANO", "QUEEN", "ROMEO", "SIERRA", "TANGO"]
         let days = [10, 10, 11, 11, 11, 12, 13, 14, 16, 17, 18, 18, 19, 20, 21, 22, 23, 24, 25, 26]
         let rules = zip(names, days).enumerated().map { index, pair in
@@ -163,25 +175,32 @@ final class WidgetIntegrationTests: XCTestCase {
                 let words = lines.map(\.text).joined()
                 let visible = names.filter { words.contains($0.lowercased()) }
                 XCTAssertEqual(visible, Array(names.prefix(visible.count)), words)
-                XCTAssertTrue(words.contains("还有\(names.count - visible.count)项"), words)
+                XCTAssertTrue(words.contains("\(names.count - visible.count)more"), words)
                 XCTAssertFalse(visible.contains("TANGO"))
                 if family == .systemMedium {
                     XCTAssertEqual(visible, Array(names.prefix(5)), words)
-                    XCTAssertTrue(words.contains("今天") && words.contains("明天"), words)
+                    XCTAssertTrue(words.contains("today") && words.contains("tomorrow"), words)
                 } else {
                     XCTAssertEqual(visible, Array(names.prefix(7)), words)
-                    let labels = ["6月10日", "alpha", "bravo", "6月11日", "charlie", "delta", "echo", "6月12日", "foxtrot"]
+                    let labels = ["jun10", "alpha", "bravo", "jun11", "charlie", "delta", "river", "jun12", "foxtrot"]
                     // Vision can return different columns out of reading order. Check the actual vertical positions.
                     let positions = try labels.map { label in
                         try XCTUnwrap(lines.first { $0.text.contains(label) }, "\(label): \(words)").box.midY
                     }
                     XCTAssertEqual(positions, positions.sorted(by: >), words)
-                    // Read each value from the corresponding column of the rendered summary strip.
+                    // Read each count from its own tile. Vision may return a tile's value above or below its label,
+                    // so find the numeric token by its bounding box inside the real column, not by OCR order.
+                    let stripTop = 34.0 * 3, stripBottom = 84.0 * 3
+                    let columnWidth = Double(image.width) / 3
                     for (column, expected) in [15, 10, 9].enumerated() {
-                        let w = Double(image.width) / 3
-                        let region = CGRect(x: w * Double(column), y: 32 * 3, width: w, height: 41 * 3)
-                        let tile = try visibleText(XCTUnwrap(image.cropping(to: region)))
-                        XCTAssertTrue(tile.hasSuffix(String(expected)), "column \(column): \(tile)")
+                        let numbers = lines.filter { line in
+                            let x = Double(line.box.midX) * Double(image.width)
+                            let y = (1 - Double(line.box.midY)) * Double(image.height)
+                            return Int(line.text) != nil
+                                && x >= columnWidth * Double(column) && x < columnWidth * Double(column + 1)
+                                && y >= stripTop && y <= stripBottom
+                        }.compactMap { Int($0.text) }
+                        XCTAssertEqual(numbers, [expected], "summary tile \(column): \(words)")
                     }
                 }
             }
@@ -202,7 +221,7 @@ final class WidgetIntegrationTests: XCTestCase {
 
     @MainActor
     func testEachEventHasItsOwnVisibleRowBackground() throws {
-        let names = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO"]
+        let names = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "RIVER"]
         let date = try instant("2027-06-10T12:00:00Z")
         let rules = names.enumerated().map { index, name in
             WidgetRule(id: index, name: name, cycle: "monthly", renewal_date: "2027-06-10")
@@ -254,8 +273,53 @@ final class WidgetIntegrationTests: XCTestCase {
             for scheme in [ColorScheme.light, .dark] {
                 let words = try visibleText(render(entry, family: family, scheme: scheme, fullColor: true,
                                                    label: "\(family)-\(scheme)-gallery"))
-                XCTAssertTrue(words.contains("视频会员"), words)
+                XCTAssertTrue(words.contains("videoplus"), words)
                 XCTAssertTrue(words.contains("2tb"), words)
+            }
+        }
+    }
+
+    func testSamplesAndStatusTextAreEnglish() throws {
+        func hasHan(_ text: String) -> Bool {
+            text.unicodeScalars.contains { (0x2E80...0x9FFF).contains($0.value) || (0xFF00...0xFFEF).contains($0.value) }
+        }
+        let date = try instant("2027-06-10T12:00:00Z")
+        let entry = UpcomingProvider(clock: { date }, readRules: { nil }, timeZone: .gmt).sample()
+        let events = try XCTUnwrap(entry.events)
+        XCTAssertEqual(events.count, 7)
+        XCTAssertTrue(events.allSatisfy { !hasHan($0.name) }, events.map(\.name).joined(separator: " | "))
+        XCTAssertTrue(events.contains { $0.renews && $0.ends }, "samples show the same-day charge and expiry row")
+        XCTAssertTrue(events.contains { $0.ends && !$0.renews }, "samples show an expiry-only row")
+        let copy = [Upcoming.emptyText, Upcoming.title(month: 6), UpcomingCopy.notSynced(downloads: false),
+                    UpcomingCopy.notSynced(downloads: true)]
+            + events.map { Upcoming.spokenEvent($0, today: entry.today) }
+        XCTAssertTrue(copy.allSatisfy { !hasHan($0) }, copy.joined(separator: " | "))
+        XCTAssertEqual(UpcomingCopy.notSynced(downloads: false), "Open CheckSub to load your subscriptions")
+        XCTAssertEqual(UpcomingCopy.notSynced(downloads: true), "Check sharing in CheckSub: Ledger → Desktop Widget")
+    }
+
+    @MainActor
+    func testSingleLongNamedEventStaysInsideCompactWidgets() throws {
+        let date = try instant("2027-09-10T12:00:00Z")
+        let name = "An extraordinarily long subscription name that cannot fit in a compact widget"
+        let rules = [WidgetRule(id: 1, name: name, cycle: "monthly", renewal_date: "2027-09-10")]
+        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt)
+        for family in [WidgetFamily.systemMedium, .systemLarge] {
+            for width in [320.0, 344.0] {
+                let size = CGSize(width: width, height: family == .systemLarge ? 344 : 164)
+                let image = try render(entry, family: family, scheme: .light, fullColor: true,
+                                       label: "\(family)-\(Int(width))-long-name", size: size)
+                let words = try visibleText(image)
+                XCTAssertTrue(words.contains("extraordinarily"), words)
+                XCTAssertFalse(words.contains("compactwidget"), "the long name must truncate: \(words)")
+                if family == .systemMedium {
+                    // Month, both kind words and the singular count all fit beside each other.
+                    XCTAssertTrue(words.contains("september") && words.contains("chargesdue") && words.contains("expiring"), words)
+                    XCTAssertTrue(words.contains("1item") && !words.contains("1items"), words)
+                } else {
+                    XCTAssertTrue(words.contains("chargesandexpirations"), words)
+                    XCTAssertTrue(words.contains("1total"), words)
+                }
             }
         }
     }
@@ -280,15 +344,15 @@ final class WidgetIntegrationTests: XCTestCase {
             let empty = UpcomingProvider.live(at: date, rules: [])
             let missing = UpcomingProvider.live(at: date, rules: nil)
             let words = try visibleText(render(empty, family: family, scheme: .light, fullColor: false, label: "\(family)-empty"))
-            XCTAssertTrue(words.contains(Upcoming.emptyText), words)
-            XCTAssertFalse(words.contains("7天") || words.contains("还有"), words)
+            XCTAssertTrue(words.contains(Upcoming.emptyText.lowercased().filter { !$0.isWhitespace }), words)
+            XCTAssertFalse(words.contains("next7days") || words.contains("more"), words)
             for downloads in [false, true] {
                 let message = UpcomingCopy.notSynced(downloads: downloads)
                 let info = try visibleText(render(missing, family: family, scheme: .dark, fullColor: false,
                                                   label: "\(family)-unsynced-\(downloads)", missingMessage: message))
                 XCTAssertTrue(info.contains("checksub"), info)
-                XCTAssertTrue(info.contains(downloads ? "桌面小组件" : "打开"), info)
-                XCTAssertFalse(info.contains("本月没有") || info.contains("7天") || info.contains("还有"), info)
+                XCTAssertTrue(info.contains(downloads ? "sharing" : "open"), info)
+                XCTAssertFalse(info.contains("nocharges") || info.contains("next7days") || info.contains("more"), info)
             }
         }
     }

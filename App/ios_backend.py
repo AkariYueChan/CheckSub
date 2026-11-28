@@ -58,7 +58,7 @@ def mutate(db, method, route, data):
         db.execute("PRAGMA synchronous=FULL")
         busy, frames, written = db.execute("PRAGMA main.wal_checkpoint(FULL)").fetchone()
         if busy or written != frames:
-            raise Problem("账本正被其他窗口写入，请稍后再点「立即保存」。", 503)
+            raise Problem("Another window is updating this ledger. Try Save Now again.", 503)
         return 200, {"saved_at": int(time.time())}
     if route == "/api/categories":
         if method == "POST":
@@ -90,7 +90,7 @@ def mutate(db, method, route, data):
         if method == "DELETE":
             delete_subscription(db, item_id, data)
             return 200, {"ok": True}
-    raise Problem("接口不存在。", 404)
+    raise Problem("Unknown request.", 404)
 
 def start(directory):
     global ledger_path, updater
@@ -114,7 +114,7 @@ def api(method, target, body):
             status = 200
         elif method == "GET" and url.path == "/api/calendar":
             if demo:
-                raise Problem("示例账本无法添加到系统日历。", 403)
+                raise Problem("Switch to your own ledger to add events to Calendar.", 403)
             month = selected_month(query.get("month", [None])[0], date.today())
             with database(ledger_path) as db:
                 result = calendar_events(db, month)
@@ -127,13 +127,13 @@ def api(method, target, body):
                 status = 200
         elif method in {"POST", "PUT", "DELETE"}:
             if demo:
-                raise Problem("示例账本只读。", 403)
+                raise Problem("The sample ledger is read-only.", 403)
             limit = 1410000 if url.path == "/api/brands/custom" else 16384
             if len(body.encode()) > limit:
-                raise Problem("请求大小超出限制。", 413)
+                raise Problem("This request is too large.", 413)
             data = json.loads(body)
             if not isinstance(data, dict):
-                raise Problem("无效的请求。")
+                raise Problem("Invalid request.")
             if (method, url.path) == ("POST", "/api/rates/refresh"):
                 updater.manual()
                 status, result = 200, {"ok": True}
@@ -141,11 +141,11 @@ def api(method, target, body):
                 with database(ledger_path) as db:
                     status, result = mutate(db, method, url.path, data)
         else:
-            raise Problem("接口不存在。", 404)
+            raise Problem("Unknown request.", 404)
     except Problem as error:
         status, result = error.status, {"error": str(error)}
     except sqlite3.Error:
-        status, result = 503, {"error": "暂时无法读写本机账本，请稍后重试。"}
+        status, result = 503, {"error": "The local ledger is temporarily unavailable. Try again."}
     return json.dumps({"status": status, "payload": result}, ensure_ascii=False).encode()
 
 
@@ -188,7 +188,7 @@ def export_sql(path):
     try:
         write(ledger_path, path)
     except (sqlite3.OperationalError, OSError) as error:
-        raise Problem("无法写入 SQL 备份，请检查可用空间后重试。") from error
+        raise Problem("The SQL backup could not be written. Check the available disk space and try again.") from error
 
 
 def import_sql(path):
@@ -196,6 +196,6 @@ def import_sql(path):
     try:
         restore(ledger_path, path)
     except OSError as error:
-        raise Problem("无法读取所选文件，请确认文件已下载到本机。") from error
+        raise Problem("The selected file could not be read. Download it to this Mac and try again.") from error
     except sqlite3.OperationalError as error:
-        raise Problem("账本暂时无法写入，请检查剩余空间或稍后重试。") from error
+        raise Problem("The ledger could not be updated. Check the available disk space or try again later.") from error

@@ -35,7 +35,7 @@ struct CalendarExportRules {
             try await exporter.add(days, month: "2027-03", zone: zone) { target }
         }
         let empty = try await add([])
-        precondition(empty.contains("没有") && target.reads == 0)
+        precondition(empty.contains("No subscription events") && target.reads == 0)
         for day in ["2027-02-28", "2027-02-31", "2027-03-32", "2027-03--14"] {
             do {
                 _ = try await add([march, .init(uid: march.uid, day: day, title: "无效日期")])
@@ -51,7 +51,7 @@ struct CalendarExportRules {
         catch { precondition(target.saved.isEmpty) }
         target.failCommit = false
         let result = try await add([march, march])
-        precondition(result.contains("已添加 1 条") && result.contains("跳过已有的 1 条") && target.commits == 1)
+        precondition(result.contains("Added 1 event") && result.contains("skipped 1") && target.commits == 1)
         precondition(target.saved[march.marker]?.duration == 23 * 3600)
         let systemDay = Calendar.current.dateInterval(of: .day, for: target.saved[march.marker]!.start)!
         let eventStore = EKEventStore()
@@ -62,7 +62,7 @@ struct CalendarExportRules {
         precondition(CivilDate.today(now: event.endDate) == CivilDate.today(now: systemDay.start))
         let renamed = SubscriptionCalendarDay(uid: march.uid, day: march.day, title: "新名称")
         let repeatResult = try await add([renamed])
-        precondition(repeatResult.contains("已在系统日历") && target.commits == 1)
+        precondition(repeatResult.contains("already") && target.commits == 1)
         print("Calendar export rules passed")
     }
 }

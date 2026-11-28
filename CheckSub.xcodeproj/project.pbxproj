@@ -1164,8 +1164,8 @@
 			};
 			buildConfigurationList = BD9D50BC4A62C4ED366BA3C8;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = zh_CN;
-			knownRegions = (zh_CN, Base);
+			developmentRegion = en;
+			knownRegions = (en, Base);
 			mainGroup = 45FC07C6BE482AB3E1FB4583;
 			productRefGroup = 8A4503836A904633B41DEBF1;
 			projectDirPath = "";

@@ -21,10 +21,10 @@ from logo_images import MAX_IMAGE, clean_png, clean_svg
 
 ROOT = Path(__file__).resolve().parent
 CURRENCIES = {
-    "CNY": "人民币", "USD": "美元", "EUR": "欧元", "HKD": "港元", "MOP": "澳门币", "SGD": "新加坡元",
-    "TWD": "新台币", "JPY": "日元", "GBP": "英镑", "AUD": "澳元", "CAD": "加元", "CHF": "瑞士法郎",
-    "NZD": "新西兰元", "KRW": "韩元", "MYR": "马来西亚林吉特", "INR": "印度卢比",
-    "THB": "泰铢", "SEK": "瑞典克朗",
+    "CNY": "Chinese yuan", "USD": "US dollar", "EUR": "Euro", "HKD": "Hong Kong dollar", "MOP": "Macanese pataca", "SGD": "Singapore dollar",
+    "TWD": "New Taiwan dollar", "JPY": "Japanese yen", "GBP": "British pound", "AUD": "Australian dollar", "CAD": "Canadian dollar", "CHF": "Swiss franc",
+    "NZD": "New Zealand dollar", "KRW": "South Korean won", "MYR": "Malaysian ringgit", "INR": "Indian rupee",
+    "THB": "Thai baht", "SEK": "Swedish krona",
 }
 CYCLES = {"monthly": 1, "quarterly": 3, "yearly": 12}
 LEGACY_FIELDS = ("name", "amount", "currency", "cycle", "renewal_date", "end_date", "category", "notes")
@@ -34,7 +34,7 @@ MOP_PER_HKD = Fraction("1.03")  # Monetary Authority of Macao's linked exchange 
 QUOTED_CURRENCIES = tuple(code for code in CURRENCIES if code not in {"EUR", "MOP", "TWD"})
 RATE_URL = "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=" + ",".join(QUOTED_CURRENCIES)
 TWD_RATE_URL = "https://api.frankfurter.dev/v2/rate/EUR/TWD"
-RATE_SOURCE = "Frankfurter · 欧洲央行"
+RATE_SOURCE = "Frankfurter · ECB"
 
 
 class Problem(Exception):
@@ -59,10 +59,10 @@ def initialize(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with database(path) as db:
         if db.execute("PRAGMA application_id").fetchone()[0] == LOGO_LIBRARY_ID:
-            raise Problem("请用 --db 指定订阅账本文件，图标库会自动关联。")
+            raise Problem("Use --db to select the subscription ledger. Its icon library is linked automatically.")
         schema_version = db.execute("PRAGMA user_version").fetchone()[0]
         if schema_version > 7:
-            raise Problem("此账本由更新版本创建，请使用新版月账打开。")
+            raise Problem("Open this ledger in a newer version of CheckSub.")
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("""
             CREATE TABLE IF NOT EXISTS subscriptions (
@@ -107,7 +107,7 @@ def migrate(db, path):
     db.execute("BEGIN IMMEDIATE")
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version > 7:
-        raise Problem("此账本由更新版本创建，请使用新版月账打开。")
+        raise Problem("Open this ledger in a newer version of CheckSub.")
     if version < 2:
         migrate_billing_fields(db)
     if version < 3:
@@ -152,7 +152,7 @@ def migrate(db, path):
                         UPDATE subscriptions SET calendar_uid=lower(hex(randomblob(16))) WHERE id=NEW.id;
                       END""")
         if db.execute("PRAGMA main.foreign_key_check").fetchone():
-            raise sqlite3.IntegrityError("付款方式关联检查失败。")
+            raise sqlite3.IntegrityError("Payment method references could not be verified.")
         db.execute("PRAGMA user_version=7")
 
 
@@ -209,64 +209,64 @@ def valid_date(value, label):
             return date.fromisoformat(value)
         except ValueError:
             pass
-    raise Problem(f"请填写有效的{label}。")
+    raise Problem(f"Enter a valid {label}.")
 
 
 def selected_month(value, today):
     if value is None:
         return today.replace(day=1)
-    return valid_date(value + "-01", "月份")
+    return valid_date(value + "-01", "month")
 
 
 def clean_text(data, key, label, maximum, required=False):
     value = data.get(key, "")
     if not isinstance(value, str):
-        raise Problem(f"{label}须为文本。")
+        raise Problem(f"Enter text for {label}.")
     value = value.strip()
     if required and not value:
-        raise Problem(f"请填写{label}。")
+        raise Problem(f"Enter the {label}.")
     if len(value) > maximum or re.search(r"[\x00\ud800-\udfff]", value):
-        raise Problem(f"请将{label}控制在 {maximum} 字以内并使用有效字符。")
+        raise Problem(f"Use up to {maximum} valid characters for {label}.")
     return value
 
 
 def currency(code):
     if not isinstance(code, str) or code not in CURRENCIES:
-        raise Problem("请选择支持的币种。")
+        raise Problem("Choose a supported currency.")
     return code
 
 
 def validate_subscription(data):
-    name = clean_text(data, "name", "订阅名称", 80, True)
+    name = clean_text(data, "name", "subscription name", 80, True)
     code = currency(data.get("currency"))
     cycle = data.get("cycle")
     if not isinstance(cycle, str) or (cycle not in CYCLES and cycle != "custom_days"):
-        raise Problem("请选择扣款周期。")
+        raise Problem("Choose a billing cycle.")
     interval = None
     if cycle == "custom_days":
         interval = data.get("interval_days")
         if type(interval) is not int or not 1 <= interval <= 36500:
-            raise Problem("自定义周期须为 1 至 36500 之间的整数天数。")
+            raise Problem("Enter a whole number of days from 1 to 36,500.")
     raw_amount = str(data.get("amount", "")).strip()
     if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", raw_amount):
-        raise Problem("每期金额须为最多 10 位整数、2 位小数的非负数。")
+        raise Problem("Enter a nonnegative amount with up to 10 digits before the decimal point and two after it.")
     amount = Decimal(raw_amount)
     unit = Decimal(1).scaleb(-digits(code))
     if amount != amount.quantize(unit):
-        raise Problem(f"{code} 金额仅支持整数。")
-    anchor_label = "付款日期" if data.get("prepaid") else "起算续费日"
+        raise Problem(f"Enter a whole amount for {code}.")
+    anchor_label = "payment date" if data.get("prepaid") else "first charge date"
     anchor = valid_date(data.get("renewal_date"), anchor_label)
     end = data.get("end_date")
     if data.get("prepaid") and not end:
-        raise Problem("一次性付清的订阅须填写到期日。")
+        raise Problem("Set an end date for a prepaid subscription.")
     if end not in (None, ""):
-        if valid_date(end, "截止日") < anchor:
-            raise Problem(f"到期日须晚于或等于{anchor_label}。")
+        if valid_date(end, "end date") < anchor:
+            raise Problem(f"The end date must be on or after the {anchor_label}.")
     method_id = data.get("payment_method_id")
     if method_id is not None and (type(method_id) is not int or not 0 < method_id < 2**63):
-        raise Problem("请选择有效的付款方式。")
+        raise Problem("Choose a valid payment method.")
     return (name, format(amount.quantize(unit), "f"), code, cycle, anchor.isoformat(), end or None,
-            clean_text(data, "category", "分类", 40), clean_text(data, "notes", "备注", 1000),
+            clean_text(data, "category", "category", 40), clean_text(data, "notes", "notes", 1000),
             interval, method_id)
 
 
@@ -283,23 +283,23 @@ def custom_logo_entry(row):
 
 
 def create_custom_logo(db, data):
-    en = clean_text(data, "en", "图标名称", 80, required=True)
-    zh = clean_text(data, "zh", "中文名称", 80)
+    en = clean_text(data, "en", "icon name", 80, required=True)
+    zh = clean_text(data, "zh", "Chinese name", 80)
     mime, encoded = data.get("mime"), data.get("data")
     if mime not in ("image/svg+xml", "image/png") or not isinstance(encoded, str) or not encoded:
-        raise Problem("请选择有效的 SVG 或位图图标。")
+        raise Problem("Choose a valid SVG or bitmap image.")
     if len(encoded) > (MAX_IMAGE + 2) // 3 * 4:
-        raise Problem("图标文件超过 1 MiB。", 413)
+        raise Problem("Choose an icon no larger than 1 MiB.", 413)
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise Problem("图标文件编码无效。") from exc
+        raise Problem("The icon file has an invalid encoding.") from exc
     if len(raw) > MAX_IMAGE:
-        raise Problem("图标文件超过 1 MiB。", 413)
+        raise Problem("Choose an icon no larger than 1 MiB.", 413)
     try:
         image = clean_svg(raw) if mime == "image/svg+xml" else clean_png(raw)
     except (ValueError, OverflowError) as exc:
-        raise Problem("无法读取静态图标，请尝试导出为 PNG 或重新选择文件。") from exc
+        raise Problem("The icon could not be read. Export it as a PNG or choose another file.") from exc
     digest = hashlib.sha256(image).hexdigest()
     attach_library(db)
     if not db.in_transaction:
@@ -316,9 +316,9 @@ def delete_custom_logo(db, key):
     attach_library(db)
     db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT 1 FROM subscriptions WHERE logo_id=? LIMIT 1", (key,)).fetchone():
-        raise Problem("仍有订阅使用此图标，请先更换这些订阅的图标。", 409)
+        raise Problem("Change this icon on the subscriptions that use it before deleting it.", 409)
     if not db.execute("DELETE FROM icons.custom_logos WHERE id=?", (key,)).rowcount:
-        raise Problem("该自定义图标已不存在。", 404)
+        raise Problem("This custom icon has already been deleted.", 404)
 
 
 def save_subscription(db, data, item_id=None):
@@ -336,7 +336,7 @@ def save_subscription(db, data, item_id=None):
     prepaid = data.get("prepaid", False)
     included = data.get("include_in_bill", True)
     if type(prepaid) is not bool or type(included) is not bool:
-        raise Problem("付清状态和账单选项须为是或否。")
+        raise Problem("The prepaid and billing options must be true or false.")
     if prepaid:
         data.update(cycle="monthly", interval_days=None)
     else:
@@ -349,22 +349,22 @@ def save_subscription(db, data, item_id=None):
         if logo_id is not None:
             if isinstance(logo_id, str) and re.fullmatch(r"custom-[a-f0-9]{32}", logo_id):
                 if not db.execute("SELECT 1 FROM icons.custom_logos WHERE id=?", (logo_id,)).fetchone():
-                    raise Problem("自定义图标已删除，请重新选择。", 409)
+                    raise Problem("This custom icon was deleted. Choose another icon.", 409)
             elif not isinstance(logo_id, str) or not db.execute("SELECT 1 FROM icons.brands WHERE id=?", (logo_id,)).fetchone():
-                raise Problem("请选择图标库中的图标，或恢复默认图标。")
+                raise Problem("Choose an icon from the library or restore the default.")
         fields += ("logo_id",)
         stored_values += (logo_id,)
     dates = None
     if "reminder_dates" in data:
         raw_dates = data["reminder_dates"]
         if not isinstance(raw_dates, list):
-            raise Problem("提醒日须为日期列表。")
-        dates = sorted({valid_date(day, "提醒日").isoformat() for day in raw_dates})
+            raise Problem("Provide a list of reminder dates.")
+        dates = sorted({valid_date(day, "reminder date").isoformat() for day in raw_dates})
     if item_id is None:
         request_id = data.get("request_id")
         if request_id is not None:
             if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", request_id):
-                raise Problem("新建请求标识无效，请重新打开表单。")
+                raise Problem("The request could not be identified. Reopen the form.")
             fingerprint_values = values[:len(LEGACY_FIELDS)] if values[-2:] == (None, None) else values
             if prepaid:
                 fingerprint_values += ({"prepaid": True, "include_in_bill": included},)
@@ -376,7 +376,7 @@ def save_subscription(db, data, item_id=None):
             receipt = db.execute("SELECT * FROM create_receipts WHERE request_id=?", (request_id,)).fetchone()
             if receipt:
                 if receipt["fingerprint"] != fingerprint:
-                    raise Problem("本次提交的内容已变化，请重新打开表单。", 409)
+                    raise Problem("The submitted details have changed. Reopen the form.", 409)
                 return {"id": receipt["subscription_id"], "version": 1}
         validate_method_link(db, values[-1])
         placeholders = ", ".join("?" for _ in fields)
@@ -397,32 +397,32 @@ def save_subscription(db, data, item_id=None):
 
 def validate_method_link(db, method_id):
     if method_id is not None and not db.execute("SELECT 1 FROM payment_methods WHERE id=?", (method_id,)).fetchone():
-        raise Problem("付款方式已不存在，请重新选择。", 409)
+        raise Problem("This payment method no longer exists. Choose another one.", 409)
 
 
 def create_category(db, data):
-    name = clean_text(data, "name", "分类名称", 40, required=True)
+    name = clean_text(data, "name", "category name", 40, required=True)
     cursor = db.execute("INSERT INTO categories(name) VALUES(?) ON CONFLICT(name) DO NOTHING", (name,))
     stored = db.execute("SELECT name FROM categories WHERE name=?", (name,)).fetchone()
     return {"name": stored["name"], "created": cursor.rowcount == 1}
 
 
 def delete_category(db, data):
-    name = clean_text(data, "name", "分类名称", 40, required=True)
+    name = clean_text(data, "name", "category name", 40, required=True)
     expected = data.get("expected_count")
     if type(expected) is not int or expected < 0:
-        raise Problem("请核对使用此分类的订阅数量。")
+        raise Problem("Check how many subscriptions use this category.")
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     stored = db.execute("SELECT name FROM categories WHERE name=?", (name,)).fetchone()
     if stored is None:
-        raise Problem("分类已不存在，请重新选择。", 404)
+        raise Problem("This category no longer exists. Choose another one.", 404)
 
     # Match the normalization used to populate the category table during migration.
     matches = "trim(category) COLLATE NOCASE=?"
     rows = db.execute(f"SELECT id, version FROM subscriptions WHERE {matches} ORDER BY id", (name,)).fetchall()
     if len(rows) != expected:
-        raise Problem("使用此分类的订阅数量已变化，请核对后重新确认删除。", 409)
+        raise Problem("The number of subscriptions in this category changed. Review it before deleting.", 409)
     db.execute(f"UPDATE subscriptions SET category='', version=version+1 WHERE {matches}", (name,))
     db.execute("DELETE FROM categories WHERE name=?", (name,))
     updated = [{"id": row["id"], "previous_version": row["version"], "version": row["version"] + 1}
@@ -433,13 +433,13 @@ def delete_category(db, data):
 def validate_payment(data):
     kind = data.get("kind")
     if not isinstance(kind, str) or kind not in PAYMENT_KINDS:
-        raise Problem("请选择付款方式类型。")
-    label = clean_text(data, "label", "付款方式名称", 60)
-    network = clean_text(data, "network", "卡组织或卡种", 40, required=kind == "bank_card")
-    last4 = clean_text(data, "last4", "卡号尾数", 4)
+        raise Problem("Choose a payment method type.")
+    label = clean_text(data, "label", "payment method name", 60)
+    network = clean_text(data, "network", "card network", 40, required=kind == "bank_card")
+    last4 = clean_text(data, "last4", "card ending", 4)
     if last4 and not re.fullmatch(r"[0-9]{4}", last4):
-        raise Problem("卡号尾数须为四位数字，例如 0086。")
-    notes = clean_text(data, "notes", "付款备注", 300)
+        raise Problem("Enter the last four digits of the card, such as 0086.")
+    notes = clean_text(data, "notes", "payment notes", 300)
     return kind, label, network, last4, notes
 
 
@@ -447,9 +447,9 @@ def check_method_version(db, item_id, data):
     version = expected_version(data)
     row = db.execute("SELECT version FROM payment_methods WHERE id=?", (item_id,)).fetchone()
     if row is None:
-        raise Problem("付款方式已删除，请刷新后重试。", 404)
+        raise Problem("This payment method was deleted. Refresh and try again.", 404)
     if version != row[0]:
-        raise Problem("付款方式已在其他窗口修改，请刷新后重试。", 409)
+        raise Problem("This payment method changed in another window. Refresh and try again.", 409)
 
 
 def save_payment(db, data, item_id=None):
@@ -467,7 +467,7 @@ def save_payment(db, data, item_id=None):
     else:
         check_method_version(db, item_id, data)
         if existing and existing["id"] != item_id:
-            raise Problem("已有相同的付款方式，可直接选用。", 409)
+            raise Problem("An identical payment method already exists. Select it from the list.", 409)
         db.execute("UPDATE payment_methods SET kind=?,label=?,network=?,last4=?,notes=?,version=version+1 WHERE id=?",
                    values + (item_id,))
     return dict(db.execute("SELECT * FROM payment_methods WHERE id=?", (item_id,)).fetchone())
@@ -479,14 +479,14 @@ def delete_payment(db, item_id, data):
     check_method_version(db, item_id, data)
     used = db.execute("SELECT count(*) FROM subscriptions WHERE payment_method_id=?", (item_id,)).fetchone()[0]
     if used:
-        raise Problem(f"有 {used} 个订阅正在使用此付款方式，请先为它们更换或清除付款方式。", 409)
+        raise Problem(f"Change or clear the payment method on each linked subscription before deleting it ({used} linked).", 409)
     db.execute("DELETE FROM payment_methods WHERE id=?", (item_id,))
 
 
 def expected_version(data):
     version = data.get("version")
     if type(version) is not int or not 0 < version < 2**63:
-        raise Problem("缺少有效版本，请刷新页面后重试。")
+        raise Problem("The record version is missing or invalid. Refresh and try again.")
     return version
 
 
@@ -494,8 +494,8 @@ def check_mutation(db, cursor, item_id):
     if cursor.rowcount:
         return
     if db.execute("SELECT 1 FROM subscriptions WHERE id=?", (item_id,)).fetchone():
-        raise Problem("订阅已在其他窗口修改，请刷新后再操作。", 409)
-    raise Problem("订阅已删除，请刷新列表。", 404)
+        raise Problem("This subscription changed in another window. Refresh and try again.", 409)
+    raise Problem("This subscription was deleted. Refresh the list.", 404)
 
 
 def delete_subscription(db, item_id, data):
@@ -504,7 +504,7 @@ def delete_subscription(db, item_id, data):
 
 
 def quote_date(value):
-    published = valid_date(value, "汇率日期")
+    published = valid_date(value, "exchange rate date")
     if published > date.today():
         raise ValueError("future exchange rate")
     return published.isoformat()
@@ -549,7 +549,7 @@ def save_twd_quote(db, payload, fetched_at):
 
 def refresh_rates(path):
     failed = []
-    for label, url, save in (("欧洲央行", RATE_URL, save_ecb_quotes), ("新台币", TWD_RATE_URL, save_twd_quote)):
+    for label, url, save in (("ECB", RATE_URL, save_ecb_quotes), ("New Taiwan dollar", TWD_RATE_URL, save_twd_quote)):
         try:
             payload = json.loads(get_quote(url), parse_float=Decimal)
             with database(path) as db:
@@ -558,7 +558,7 @@ def refresh_rates(path):
         except (OSError, HTTPException, ValueError, KeyError, TypeError, InvalidOperation, Problem):
             failed.append(label)
     if failed:
-        raise Problem("、".join(failed) + "报价未更新，已保留本地缓存。", 503)
+        raise Problem(", ".join(failed) + " rates could not be refreshed. Cached rates are still in use.", 503)
 
 
 def charge_date(subscription, month):
@@ -587,14 +587,14 @@ def calendar_events(db, month):
     events = []
     for row in db.execute("SELECT id,calendar_uid,name,cycle,interval_days,renewal_date,end_date,prepaid,include_in_bill FROM subscriptions"):
         sub = dict(row)
-        days = {day: ["已付清" if sub["prepaid"] else "扣款"] for day in charge_dates(sub, month)}
+        days = {day: ["Prepaid" if sub["prepaid"] else "Charge"] for day in charge_dates(sub, month)}
         end = sub["end_date"]
         if end and first <= end <= last:
-            days.setdefault(end, []).append("到期")
+            days.setdefault(end, []).append("Expiration")
         for day in reminders.get(sub["id"], []):
-            days.setdefault(day, []).append("提醒")
+            days.setdefault(day, []).append("Reminder")
         for day, kinds in days.items():
-            events.append(dict(uid=sub["calendar_uid"], day=day, title=sub["name"] + " · " + "、".join(kinds)))
+            events.append(dict(uid=sub["calendar_uid"], day=day, title=sub["name"] + " · " + ", ".join(kinds)))
     return sorted(events, key=lambda event: (event["day"], event["title"], event["uid"]))
 
 
@@ -676,11 +676,11 @@ def category_breakdown(amounts, total, places):
 def demo_records(today):
     # Anchor the sample to this month to keep a fresh, clearly separate demo.
     specs = [
-        ("Apple Music", "11.00", "CNY", "monthly", 3, "音乐", "apple-music"),
-        ("iCloud+", "21.00", "CNY", "monthly", 9, "云存储", "icloud"),
-        ("Figma", "45.00", "USD", "quarterly", 16, "设计", "figma"),
-        ("Notion", "96.00", "USD", "yearly", 22, "效率", "notion"),
-        ("Netflix", "98.00", "HKD", "monthly", 27, "影音", "netflix"),
+        ("Apple Music", "11.00", "CNY", "monthly", 3, "Music", "apple-music"),
+        ("iCloud+", "21.00", "CNY", "monthly", 9, "Cloud storage", "icloud"),
+        ("Figma", "45.00", "USD", "quarterly", 16, "Design", "figma"),
+        ("Notion", "96.00", "USD", "yearly", 22, "Productivity", "notion"),
+        ("Netflix", "98.00", "HKD", "monthly", 27, "Entertainment", "netflix"),
     ]
     records = []
     for index, (name, amount, code, cycle, day, category, logo_id) in enumerate(specs, 1):
@@ -688,19 +688,19 @@ def demo_records(today):
         records.append(dict(id=index, name=name, amount=amount, currency=code, cycle=cycle,
                             renewal_date=anchor.isoformat(), end_date=None, category=category, notes="", version=1,
                             logo_id=logo_id))
-    records.append(dict(id=6, name="咖啡豆配送", amount="65.00", currency="CNY", cycle="custom_days",
+    records.append(dict(id=6, name="Coffee bean delivery", amount="65.00", currency="CNY", cycle="custom_days",
                         interval_days=45, renewal_date=today.replace(day=13).isoformat(), end_date=None,
-                        category="生活", notes="", version=1, logo_id=None))
+                        category="Lifestyle", notes="", version=1, logo_id=None))
     return records
 
 
 def demo_payments():
     samples = [
-        ("bank_card", "日常消费卡", "VISA", "1024", ""),
-        ("alipay", "支付宝", "银联", "0808", ""),
-        ("paypal", "PayPal", "Mastercard", "0058", "从绑定的 Mastercard 扣款"),
-        ("gift_card", "账户余额", "", "", ""),
-        ("wechat_pay", "微信支付", "", "", "微信零钱"),
+        ("bank_card", "Everyday Visa", "VISA", "1024", ""),
+        ("alipay", "Alipay", "UnionPay", "0808", ""),
+        ("paypal", "PayPal", "Mastercard", "0058", "Charged to linked Mastercard"),
+        ("gift_card", "Account balance", "", "", ""),
+        ("wechat_pay", "WeChat Pay", "", "", "WeChat balance"),
     ]
     return [dict(id=i, kind=kind, label=label, network=network, last4=last4, notes=notes, version=1)
             for i, (kind, label, network, last4, notes) in enumerate(samples, 1)]
@@ -775,7 +775,7 @@ def dashboard(db, month, demo=False, today=None):
             if not record["prepaid"]:
                 remaining += value * sum(due >= today_iso for due in dates)
             if subtotal:
-                category = record["category"] or "未分类"
+                category = record["category"] or "Uncategorized"
                 by_category[category] = by_category.get(category, 0) + subtotal
         displayed = rounded_result(value, places) if value is not None else None
         for due in dates:
@@ -793,18 +793,18 @@ def dashboard(db, month, demo=False, today=None):
     if "TWD" in currencies:
         twd_status = quote_status(twd, today)
         if currencies <= {"TWD", "EUR"}:
-            source = "Frankfurter · 新台币参考价"
+            source = "Frankfurter · TWD reference rate"
             published = twd["date"] if twd else None
             status = twd_status
         elif twd:
-            source = f"Frankfurter 新台币参考价（{twd['date']}） · " + source
+            source = f"Frankfurter TWD reference rate ({twd['date']}) · " + source
             if status == "current" and twd_status == "cached":
                 status = "cached"
         else:
-            source = "新台币报价缺失 · " + source
+            source = "TWD rate unavailable · " + source
             status = "missing"
     if "MOP" in currencies:
-        source += " · 澳门币按 1 港元兑 1.03 澳门币折算"
+        source += " · 1 HKD = 1.03 MOP"
     return dict(month=month.isoformat()[:7], today=today.isoformat(), display_currency=display,
                 currencies=[dict(code=code, name=name, digits=digits(code)) for code, name in CURRENCIES.items()],
                 subscriptions=visible, archived_prepaid=archived_prepaid, charges=charges, total=rounded_result(total, places), unconverted_count=missing,

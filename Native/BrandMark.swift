@@ -134,7 +134,7 @@ struct CardNetworkMark: View {
     /// Canonical network name for text; nil when the network is not recognised.
     static func displayName(_ network: String) -> String? {
         switch classify(network) {
-        case .unionpay: return "银联 UnionPay"
+        case .unionpay: return "UnionPay"
         case .visa: return "Visa"
         case .mastercard: return "Mastercard"
         case .amex: return "American Express"
@@ -205,7 +205,7 @@ struct CardNetworkMark: View {
         context.fill(band(0.14, 0.47), with: .color(hex(0xE21836)))
         context.fill(band(0.47, 0.76), with: .color(hex(0x00447C)))
         context.fill(band(0.76, 1.0), with: .color(hex(0x007B84)))
-        let label = context.resolve(Text("银联").font(.system(size: h * 0.52, weight: .heavy)).foregroundStyle(.white))
+        let label = context.resolve(Text(verbatim: "银联").font(.system(size: h * 0.52, weight: .heavy)).foregroundStyle(.white))
         context.drawLayer { layer in
             layer.addFilter(.shadow(color: .black.opacity(0.4), radius: 0.5, x: 0, y: 0.3))
             layer.draw(label, at: CGPoint(x: w * 0.5, y: h * 0.52), anchor: .center)

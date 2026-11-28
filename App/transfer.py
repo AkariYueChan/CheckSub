@@ -35,7 +35,7 @@ HEADER = b"-- CheckSub SQL backup v2 (UTF-8)\n"
 END = b"COMMIT;\n"
 FOOTER = b"-- SHA256 "
 MAX_LINE = MAX_IMAGE * 2 + 16384
-BAD = "文件不是完整的 CheckSub SQL 备份，或其中的数据无效。"
+BAD = "The CheckSub SQL backup is incomplete or contains invalid data."
 
 
 def definition(name):
@@ -130,10 +130,10 @@ def stage(db, path):
     with Path(path).open("rb") as src:
         header = src.readline(100)
         if header not in (HEADER, LEGACY_HEADER):
-            raise Problem("请选择由 CheckSub 导出的 .sql 文件。")
+            raise Problem("Choose a .sql backup exported by CheckSub.")
         start = schema(header)
         if src.read(len(start)-len(header)) != start[len(header):]:
-            raise Problem("请选择由 CheckSub 导出的 .sql 文件。")
+            raise Problem("Choose a .sql backup exported by CheckSub.")
         digest = hashlib.sha256(start)
         while True:
             raw = src.readline(MAX_LINE)
@@ -169,7 +169,7 @@ def stage(db, path):
             db.execute(f"INSERT INTO temp.incoming_{name} VALUES ({marks})", values)
         expected = FOOTER + digest.hexdigest().encode() + b"\n"
         if not hmac.compare_digest(src.read(len(expected)+1), expected):
-            raise Problem("备份校验失败，文件可能不完整。")
+            raise Problem("The backup checksum is incorrect. Choose a complete copy.")
     db.commit()
 
 
@@ -181,9 +181,9 @@ def validate_record(name, row):
         if name == "subscriptions" and not re.fullmatch(r"[0-9a-f]{32}", row["calendar_uid"]):
             raise Problem(BAD)
     elif name == "subscription_reminders":
-        valid_date(row["remind_on"], "提醒日")
+        valid_date(row["remind_on"], "reminder date")
     elif name == "categories":
-        clean_text(row, "name", "分类", 40, required=True)
+        clean_text(row, "name", "category", 40, required=True)
     elif name == "preferences":
         currency(row["display_currency"])
     elif name == "custom_logos":
@@ -192,13 +192,13 @@ def validate_record(name, row):
                 or row["mime"] not in ("image/png", "image/svg+xml")
                 or hashlib.sha256(data).hexdigest() != row["digest"]):
             raise Problem(BAD)
-        clean_text(row, "en", "图标名称", 80, required=True)
-        clean_text(row, "zh", "图标中文名称", 80)
+        clean_text(row, "en", "icon name", 80, required=True)
+        clean_text(row, "zh", "Chinese icon name", 80)
         canonical = (clean_png if row["mime"] == "image/png" else clean_svg)(data)
         if canonical != data:
-            raise Problem("备份内有无效的自定义图标。")
+            raise Problem("The backup contains an invalid custom icon.")
     elif name in ("exchange","currency_quotes"):
-        valid_date(row["date"], "汇率日期")
+        valid_date(row["date"], "exchange rate date")
         if row["fetched_at"] < 0:
             raise Problem(BAD)
         if name == "exchange":
@@ -233,10 +233,10 @@ def restore(ledger, source):
                 raise Problem(BAD)
             attach_library(db)
             if db.execute("PRAGMA main.journal_mode=DELETE").fetchone()[0] != "delete":
-                raise Problem("账本忙，请稍后重新导入。")
+                raise Problem("The ledger is busy. Try importing again.")
             try:
                 if db.execute("PRAGMA icons.journal_mode=DELETE").fetchone()[0] != "delete":
-                    raise Problem("图标库忙，请稍后重新导入。")
+                    raise Problem("The icon library is busy. Try importing again.")
                 db.execute("PRAGMA main.synchronous=FULL")
                 db.execute("PRAGMA icons.synchronous=FULL")
                 db.execute("BEGIN IMMEDIATE")
@@ -258,7 +258,7 @@ def restore(ledger, source):
                     AND NOT EXISTS (SELECT 1 FROM icons.custom_logos WHERE id=s.logo_id) LIMIT 1
                 """).fetchone()
                 if missing or db.execute("PRAGMA main.foreign_key_check").fetchone():
-                    raise Problem("订阅引用了文件中缺少的付款方式、图标或提醒记录。")
+                    raise Problem("A subscription refers to a payment method, icon or reminder missing from the backup.")
                 db.commit()
             finally:
                 db.rollback()

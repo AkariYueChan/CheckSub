@@ -37,12 +37,12 @@ class CalendarAndPaymentTest(unittest.TestCase):
         self.subscribe("年付", cycle="yearly")
         events = self.events("2028-02")
         self.assertEqual([(e["day"][-2:], e["title"]) for e in events], [
-            ("01", "自定 · 扣款"), ("11", "自定 · 扣款"), ("19", "付清 · 到期"), ("21", "自定 · 扣款"),
-            ("23", "季付 · 提醒"), ("29", "月付 · 扣款、到期、提醒")])
+            ("01", "自定 · Charge"), ("11", "自定 · Charge"), ("19", "付清 · Expiration"), ("21", "自定 · Charge"),
+            ("23", "季付 · Reminder"), ("29", "月付 · Charge, Expiration, Reminder")])
         self.assertTrue(all(set(e) == {"uid", "day", "title"} and len(e["uid"]) == 32 for e in events))
         self.assertEqual(len(set(e["uid"] for e in events)), 4)
         self.assertEqual(self.events("2027-12"), [])
-        self.assertIn("季付 · 扣款", [e["title"] for e in self.events("2028-04")])
+        self.assertIn("季付 · Charge", [e["title"] for e in self.events("2028-04")])
 
     def test_wallet_can_omit_card_or_include_network_and_tail(self):
         with ledger.database(self.path) as db:

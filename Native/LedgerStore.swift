@@ -164,7 +164,7 @@ enum NativeLedger {
             if !demo && testID == nil && canPublishWidget {
                 do {
                     try WidgetSnapshot.write(widgetRules(snapshot))
-                } catch { issue = "小组件资料更新失败：" + error.localizedDescription }
+                } catch { issue = "Couldn’t update widget data: " + error.localizedDescription }
             }
             rateCheck?.cancel()
             if snapshot.fx.refreshing == true {
@@ -194,7 +194,7 @@ enum NativeLedger {
 
     #if os(macOS)
     func addCalendarMonth(_ month: String) async throws -> String {
-        guard !demo, dashboard?.month == month, navigationMonth == month else { throw LocalIssue("请先打开本机账本的目标月份。") }
+        guard !demo, dashboard?.month == month, navigationMonth == month else { throw LocalIssue("Switch to your own ledger and open that month first.") }
         let data = try await NativeLedger.request("GET", "/api/calendar?month=" + month)
         let days = try JSONDecoder().decode(Envelope<[SubscriptionCalendarDay]>.self, from: data).payload
         return try await MonthCalendarExporter.shared.add(days, month: month)
@@ -202,7 +202,7 @@ enum NativeLedger {
 
     func setLocalWidgetEnabled(_ enabled: Bool) throws {
         guard WidgetSnapshot.usesDownloadsFolder, let snapshot = dashboard, !demo, testID == nil else {
-            throw LocalIssue("请在本机账本中设置桌面小组件。")
+            throw LocalIssue("Set up the desktop widget from your own ledger.")
         }
         if enabled {
             if try !WidgetSnapshot.write(widgetRules(snapshot)) { WidgetSnapshot.reload() }
@@ -249,7 +249,7 @@ enum NativeLedger {
         preferences.set(preference, forKey: "theme")
     }
     func mutate(_ method: String, _ path: String, _ body: [String: Any]) async throws -> [String: Any] {
-        guard !demo else { throw LocalIssue("示例账本只读。") }
+        guard !demo else { throw LocalIssue("The sample ledger is read-only.") }
         let json = try JSONSerialization.data(withJSONObject: body)
         let data = try await NativeLedger.request(method, path, String(decoding: json, as: UTF8.self))
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -258,7 +258,7 @@ enum NativeLedger {
         return object?["payload"] as? [String: Any] ?? [:]
     }
     func exportSQL() async throws -> URL {
-        guard opened, !demo else { throw LocalIssue("请先打开本机账本。") }
+        guard opened, !demo else { throw LocalIssue("Open your own ledger first.") }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CheckSub-export-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("CheckSub-" + LedgerDate.string(Date()) + ".sql")
@@ -272,7 +272,7 @@ enum NativeLedger {
     }
 
     func importSQL(from file: URL) async throws {
-        guard opened, !demo else { throw LocalIssue("请先打开本机账本。") }
+        guard opened, !demo else { throw LocalIssue("Open your own ledger first.") }
         _ = try await NativeLedger.bytes("import_sql", [file.path])
         catalog = nil
         importGeneration += 1

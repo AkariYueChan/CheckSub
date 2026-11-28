@@ -29,6 +29,7 @@ enum WidgetRulesTests {
 
     static func main() throws {
         wording()
+        englishWording()
         weekdays()
         groupingFromRules()
         soonWindow()
@@ -46,8 +47,8 @@ enum WidgetRulesTests {
     static func weekdays() {
         let expected = [("1970-01-01", 4), ("2000-01-01", 6), ("2024-02-29", 4), ("2026-11-27", 5), ("2026-11-29", 0)]
         for (day, weekday) in expected { check(d(day).weekday == weekday, "weekday of " + day) }
-        check(Upcoming.weekdayLabel(d("2026-11-29")) == "周日" && Upcoming.weekdayLabel(d("2026-11-28")) == "周六", "weekday labels")
-        check(Upcoming.groupTitle(d("2026-12-01")) == "12月1日 周二", "group title")
+        check(Upcoming.weekdayLabel(d("2026-11-29")) == "Sun" && Upcoming.weekdayLabel(d("2026-11-28")) == "Sat", "weekday labels")
+        check(Upcoming.groupTitle(d("2026-12-01")) == "Tue, Dec 1", "group title")
     }
 
     static func wording() {
@@ -55,25 +56,61 @@ enum WidgetRulesTests {
         let expiry = event(2, "2026-11-27", renews: false, ends: true)
         let both = event(3, "2026-11-27", ends: true)
         let today = d("2026-11-27")
-        check(Upcoming.kindLabel(charge) == "即将扣费" && Upcoming.kindLabel(expiry) == "即将到期", "single kinds")
-        check(Upcoming.kindLabel(both) == "即将扣费 · 即将到期", "same-day label")
-        check(Upcoming.spokenKind(both) == "即将扣费，同日即将到期", "same-day spoken form")
-        check(Upcoming.spokenKind(charge) == "即将扣费" && Upcoming.spokenKind(expiry) == "即将到期", "spoken single kinds")
-        check(Upcoming.title(month: 11) == "11 月即将扣费与即将到期", "title")
-        check(Upcoming.emptyText == "本月没有即将扣费或即将到期", "empty text")
-        check(Upcoming.spokenEvent(charge, today: today) == "S1，即将扣费，11月27日，今天", "spoken row")
-        check(Upcoming.spokenEvent(event(9, "2026-11-29", renews: false, ends: true), today: today) == "S9，即将到期，11月29日，后天", "spoken expiry")
+        check(Upcoming.kindLabel(charge) == "Charges due" && Upcoming.kindLabel(expiry) == "Expiring", "single kinds")
+        check(Upcoming.kindLabel(both) == "Charges due · Expiring", "same-day label")
+        check(Upcoming.spokenKind(both) == "Charges due and expiring the same day", "same-day spoken form")
+        check(Upcoming.spokenKind(charge) == "Charges due" && Upcoming.spokenKind(expiry) == "Expiring", "spoken single kinds")
+        check(Upcoming.title(month: 11) == "November charges and expirations", "title")
+        check(Upcoming.emptyText == "No charges due or expirations this month", "empty text")
+        check(Upcoming.spokenEvent(charge, today: today) == "S1, Charges due, November 27, today", "spoken row")
+        check(Upcoming.spokenEvent(event(9, "2026-11-29", renews: false, ends: true), today: today) == "S9, Expiring, November 29, in 2 days", "spoken expiry")
         check(Upcoming.nearest([event(4, "2026-11-30"), event(6, "2026-11-28"), event(5, "2026-11-28")])?.subscriptionID == 5, "nearest: date, name, id")
         check(Upcoming.nearest([]) == nil, "no nearest")
-        check(Upcoming.spokenHeader(month: 11, events: nil, today: today) == "11 月即将扣费与即将到期", "status: not synced")
-        check(Upcoming.spokenHeader(month: 11, events: [], today: today) == "11 月即将扣费与即将到期", "status: empty")
+        check(Upcoming.spokenHeader(month: 11, events: nil, today: today) == "November charges and expirations", "status: not synced")
+        check(Upcoming.spokenHeader(month: 11, events: [], today: today) == "November charges and expirations", "status: empty")
         check(Upcoming.spokenHeader(month: 11, events: [both, charge], today: today, hidden: 1)
-              == "11 月即将扣费与即将到期，共 2 项，最近：S1，即将扣费，11月27日，今天，还有 1 项未显示", "header: nearest and hidden")
+              == "November charges and expirations, 2 items, Nearest: S1, Charges due, November 27, today, 1 more not shown", "header: nearest and hidden")
         // Prepaid rules only expire, and the same-day merge keeps both words.
         let events = Upcoming.events(for: [rule(1, "monthly", "2026-01-30", end: "2026-11-30"),
                                            rule(2, "monthly", "2026-11-01", end: "2026-11-29", prepaid: true)], today: d("2026-11-27"))
-        check(events.map { Upcoming.kindLabel($0) } == ["即将到期", "即将扣费 · 即将到期"], "labels from rules")
-        check(events.allSatisfy { Upcoming.kindLabel($0).contains("即将") }, "every label says 即将")
+        check(events.map { Upcoming.kindLabel($0) } == ["Expiring", "Charges due · Expiring"], "labels from rules")
+        check(events.allSatisfy { ["Charges due", "Expiring", "Charges due · Expiring"].contains(Upcoming.kindLabel($0)) }, "every label uses the English kind words")
+    }
+
+    static func hasHan(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x2E80...0x9FFF).contains($0.value) || (0xFF00...0xFFEF).contains($0.value) }
+    }
+
+    /// English edition: fixed wording whatever the system language, plural forms, month and weekday names.
+    static func englishWording() {
+        let today = d("2026-11-27")
+        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        for (index, name) in months.enumerated() {
+            check(Upcoming.monthName(index + 1) == name, "month name " + name)
+            check(Upcoming.shortMonthName(index + 1) == String(name.prefix(3)), "short month name " + name)
+            check(Upcoming.title(month: index + 1) == name + " charges and expirations", "title for " + name)
+        }
+        check(Upcoming.monthName(0) == "" && Upcoming.monthName(13) == "" && Upcoming.shortMonthName(0) == "", "month out of range")
+        check(Upcoming.relative(-3) == "Today" && Upcoming.relative(0) == "Today" && Upcoming.relative(1) == "Tomorrow", "relative: today and tomorrow")
+        check(Upcoming.relative(2) == "In 2 days" && Upcoming.relative(30) == "In 30 days", "relative: later days are plural")
+        check(Upcoming.itemCount(0) == "0 items" && Upcoming.itemCount(1) == "1 item" && Upcoming.itemCount(2) == "2 items" && Upcoming.itemCount(11) == "11 items", "item plurals")
+        check(Upcoming.moreCount(1) == "1 more" && Upcoming.moreCount(12) == "12 more", "more count")
+        check(Upcoming.dateLabel(d("2028-02-29")) == "Feb 29" && Upcoming.dateLabel(d("2026-12-01")) == "Dec 1", "short dates have no zero padding")
+        check(Upcoming.spokenDate(d("2026-09-05")) == "September 5", "spoken date")
+        let week = (0..<7).map { Upcoming.weekdayLabel(d("2026-11-29").adding(days: $0)!) }
+        check(week == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "weekday labels run Sunday to Saturday")
+        let one = event(1, "2026-11-27")
+        check(Upcoming.spokenHeader(month: 11, events: [one], today: today) == "November charges and expirations, 1 item, Nearest: S1, Charges due, November 27, today", "header: singular")
+        check(Upcoming.spokenHeader(month: 11, events: [one, event(2, "2026-11-28")], today: today, hidden: 2)
+              == "November charges and expirations, 2 items, Nearest: S1, Charges due, November 27, today, 2 more not shown", "header: plural")
+        let long = UpcomingEvent(subscriptionID: 7, name: String(repeating: "Very long name ", count: 6) + "End", date: d("2026-11-30"), renews: true, ends: true)
+        check(Upcoming.spokenEvent(long, today: today) == long.name + ", Charges due and expiring the same day, November 30, in 3 days", "long names are spoken in full")
+        let personal = UpcomingEvent(subscriptionID: 8, name: "视频会员 Café", date: d("2026-11-28"), renews: true, ends: false)
+        check(Upcoming.spokenEvent(personal, today: today) == "视频会员 Café, Charges due, November 28, tomorrow", "personal names are kept as written")
+        let wording = [Upcoming.chargeWord, Upcoming.expiryWord, Upcoming.emptyText, Upcoming.title(month: 11), Upcoming.relative(2),
+                       Upcoming.itemCount(3), Upcoming.moreCount(3), Upcoming.groupTitle(today),
+                       Upcoming.spokenEvent(one, today: today), Upcoming.spokenHeader(month: 11, events: [one], today: today, hidden: 1)] + week
+        check(wording.allSatisfy { !hasHan($0) }, "no Chinese wording remains")
     }
 
     static func groupingFromRules() {
@@ -85,8 +122,8 @@ enum WidgetRulesTests {
         let groups = Upcoming.groups(events)
         check(groups.map { $0.date.iso } == ["2026-11-21", "2026-11-28", "2026-11-30"], "one group per day, earliest first")
         check(groups.map { ids($0.events) } == [[5], [1, 2, 4], [3]], "same-day order: name then id")
-        check(groups[1].events.map { Upcoming.kindLabel($0) } == ["即将扣费", "即将扣费", "即将到期"], "prepaid is expiry only")
-        check(groups[2].events.count == 1 && Upcoming.kindLabel(groups[2].events[0]) == "即将扣费 · 即将到期", "same-day charge and expiry is one row")
+        check(groups[1].events.map { Upcoming.kindLabel($0) } == ["Charges due", "Charges due", "Expiring"], "prepaid is expiry only")
+        check(groups[2].events.count == 1 && Upcoming.kindLabel(groups[2].events[0]) == "Charges due · Expiring", "same-day charge and expiry is one row")
         check(!flat(groups).contains(6), "passed this month is dropped")
         check(Upcoming.summary(events, today: d("2026-11-20")) == UpcomingSummary(total: 5, renewals: 4, expiries: 2, soon: 1),
               "merged row counts once in total, in both kinds")

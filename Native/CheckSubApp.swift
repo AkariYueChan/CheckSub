@@ -18,6 +18,7 @@ struct CheckSubApp: App {
             MacRootView()
                 .environmentObject(store)
                 .tint(.brand)
+                .macEnglish()
                 .background { MacWindowAppearance(scheme: preferredScheme).frame(width: 0, height: 0) }
         }
         .defaultSize(width: 1200, height: 820)
@@ -71,9 +72,9 @@ struct LedgerLifecycle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("操作未完成", isPresented: issueShown) {
-                Button("好", role: .cancel) {}
-                Button("重试") { Task { await store.refresh() } }
+            .alert("Action Not Completed", isPresented: issueShown) {
+                Button("OK", role: .cancel) {}
+                Button("Retry") { Task { await store.refresh() } }
             } message: {
                 Text(store.issue ?? "")
             }
@@ -103,12 +104,12 @@ struct StartFailureView: View {
             Image(systemName: "calendar.badge.exclamationmark")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            Text("无法打开账本").font(.headline)
+            Text("Couldn’t Open the Ledger").font(.headline)
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("重试", action: onRetry)
+            Button("Retry", action: onRetry)
                 .buttonStyle(.glassProminent)
                 .padding(.top, 4)
         }
@@ -197,8 +198,8 @@ private struct BottomBar: View {
             GlassEffectContainer(spacing: 8) {
                 ZStack {
                     HStack(spacing: 0) {
-                        tabButton(.overview, "纵览", "calendar")
-                        tabButton(.all, "全部", "square.grid.2x2")
+                        tabButton(.overview, "Overview", "calendar")
+                        tabButton(.all, "All Subscriptions", "square.grid.2x2")
                     }
                     .padding(4)
                     .frame(width: width, height: diameter)
@@ -214,8 +215,8 @@ private struct BottomBar: View {
                         .buttonStyle(.plain)
                         .glassEffect(.regular.interactive(), in: .circle)
                         .disabled(!canAdd)
-                        .accessibilityLabel("新增订阅")
-                        .accessibilityHint(canAdd ? "" : "示例账本为只读")
+                        .accessibilityLabel("Add Subscription")
+                        .accessibilityHint(canAdd ? "" : "The sample ledger is read-only")
                         .accessibilityIdentifier("bottom.add")
                     }
                     .padding(.horizontal, inset)
@@ -233,7 +234,7 @@ private struct BottomBar: View {
             VStack(spacing: 2) {
                 Image(systemName: active && item == .all ? symbol + ".fill" : symbol)
                     .font(.system(size: 18, weight: active ? .semibold : .medium))
-                Text(label).font(.caption2.weight(active ? .bold : .medium))
+                Text(label).font(.caption2.weight(active ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(active ? Color.brand : Color.primary)
