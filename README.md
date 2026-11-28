@@ -4,7 +4,9 @@ CheckSub 是一款原生 macOS 订阅账本。选一个月份，就能看到哪�
 
 **版本 1.0.0 · Apple Silicon · macOS 26 或更高版本**
 
-[在线演示](https://akariyuechan.github.io/CheckSub/) · [下载拖拽安装 DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.dmg) · [下载 ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.zip) · [修改日志](CHANGELOG.md)
+[在线互动账本](https://akariyuechan.github.io/CheckSub/) · [下载拖拽安装 DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.dmg) · [下载 ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.zip) · [修改日志](CHANGELOG.md)
+
+网页从 2027 年 2 月的六项示例订阅开始。试着把 Notion Plus 的季度金额从 90 元改为 100 元，再回到纵览，当月合计会从 208 元变为 218 元。修改保存在当前浏览器，可在「账本设置」中重置。图标搜索和 SQL 备份都能离线使用，汇率采用内置快照，桌面小组件在网页中预览。
 
 ## 实机演示
 
