@@ -14,6 +14,7 @@ enum PaymentKinds {
         PaymentKindInfo(id: "alipay", label: "支付宝", glyph: "支"),
         PaymentKindInfo(id: "wechat_pay", label: "微信支付", glyph: "微"),
         PaymentKindInfo(id: "gift_card", label: "礼品卡", glyph: "礼"),
+        PaymentKindInfo(id: "apple_pay", label: "Apple Pay", glyph: "Pay"),
         PaymentKindInfo(id: "paypal", label: "PayPal", glyph: "P"),
     ]
 
@@ -367,6 +368,17 @@ struct PaymentIconView: View {
         switch kind {
         case "bank_card":
             CardNetworkMark(network: network)
+        case "apple_pay":
+            ZStack {
+                cardShape.fill(Color.black)
+                HStack(spacing: 1) {
+                    Image(systemName: "apple.logo")
+                    Text("Pay")
+                }
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(.white)
+            }
+            .overlay { edge }
         case "alipay", "paypal":
             walletCard(fill: Color.white, art: 0.66)
         case "wechat_pay":
@@ -685,7 +697,7 @@ struct PaymentMethodForm: View {
     /// iOS: a list of rows with a checkmark. macOS: a grid of labelled payment cards that fits a desktop sheet.
     @ViewBuilder private var kindPicker: some View {
         #if os(macOS)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 60), spacing: 10), count: 5), spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 6)], spacing: 6) {
             ForEach(PaymentKinds.all) { item in
                 let selected = kind == item.id
                 Button {
@@ -697,7 +709,7 @@ struct PaymentMethodForm: View {
                         PaymentIconView(kind: item.id, network: network, size: 30)
                         Text(item.label)
                             .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                            .foregroundStyle(.primary).lineLimit(1)
+                            .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.9)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -904,7 +916,7 @@ struct PaymentMethodForm: View {
             }
             fieldError(.network)
         } header: {
-            Text(isCard ? "卡组织" : "卡组织或渠道（可选）")
+            Text(isCard ? "卡组织" : (kind == "apple_pay" ? "Apple Pay 付款卡（可选）" : "卡组织或渠道（可选）"))
         } footer: {
             formNote(isCard ? "银行卡必填，可直接点选或自行填写。" : "可选，可填绑定卡的卡组织。")
         }

@@ -156,8 +156,11 @@ enum WidgetSnapshot {
     /// Returns false when there is nothing of ours to remove. No other file is touched.
     static func removeSnapshot(in container: URL) throws -> Bool {
         let file = container.appendingPathComponent(fileName, isDirectory: false)
-        guard !isSymlink(file), let data = try? Data(contentsOf: file),
-              (try? JSONDecoder().decode(Payload.self, from: data)) != nil else { return false }
+        guard !isSymlink(file) else { return false }
+        let data: Data
+        do { data = try Data(contentsOf: file) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return false }
+        guard (try? JSONDecoder().decode(Payload.self, from: data)) != nil else { return false }
         try FileManager.default.removeItem(at: file)
         return true
     }

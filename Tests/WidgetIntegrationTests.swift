@@ -78,6 +78,7 @@ final class WidgetIntegrationTests: XCTestCase {
                                   ("2026-11-01T07:00:00Z", 25, "2026-12-01")] {
             let start = try instant(iso)
             let timeline = UpcomingProvider(clock: { start }, readRules: { nil }, timeZone: zone).timeline(preview: false)
+            XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(30 * 60)))
             let entries = timeline.entries
             let first = try XCTUnwrap(entries.first)
             let second = try XCTUnwrap(entries.dropFirst().first)

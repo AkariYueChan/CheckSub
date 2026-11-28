@@ -9,7 +9,7 @@ from contextlib import suppress
 from decimal import InvalidOperation
 from pathlib import Path
 
-from ledger import (Problem, clean_text, currency, database, quote_rate, validate_payment,
+from ledger import (Problem, legacy_calendar_uid, clean_text, currency, database, quote_rate, validate_payment,
                     validate_subscription, valid_date, QUOTED_CURRENCIES)
 from logo_images import MAX_IMAGE, clean_svg, clean_png
 from logo_store import attach_library
@@ -22,7 +22,7 @@ TABLES = {
     "categories": "name",
     "payment_methods": "id:i kind label network last4 notes version:i",
     "custom_logos": "id en zh mime digest image:b",
-    "subscriptions": "id:i name amount currency cycle renewal_date end_date:?s category notes version:i interval_days:?i payment_method_id:?i logo_id:?s prepaid:i include_in_bill:i",
+    "subscriptions": "id:i name amount currency cycle renewal_date end_date:?s category notes version:i interval_days:?i payment_method_id:?i logo_id:?s prepaid:i include_in_bill:i calendar_uid",
     "subscription_reminders": "subscription_id:i remind_on",
     "create_receipts": "request_id fingerprint subscription_id:i",
     "id_counters": "name seq:i",
@@ -30,7 +30,8 @@ TABLES = {
 COLUMNS = {name: [item.partition(":")[0] for item in spec.split()] for name, spec in TABLES.items()}
 KINDS = {name: [(item.partition(":")[2] or "s") for item in spec.split()] for name, spec in TABLES.items()}
 TYPE = {"i": "INTEGER", "s": "TEXT", "b": "BLOB"}
-HEADER = b"-- CheckSub SQL backup v1 (UTF-8)\n"
+LEGACY_HEADER = b"-- CheckSub SQL backup v1 (UTF-8)\n"
+HEADER = b"-- CheckSub SQL backup v2 (UTF-8)\n"
 END = b"COMMIT;\n"
 FOOTER = b"-- SHA256 "
 MAX_LINE = MAX_IMAGE * 2 + 16384
@@ -41,9 +42,12 @@ def definition(name):
     return ", ".join(col + " " + TYPE[kind.lstrip("?")] for col, kind in zip(COLUMNS[name], KINDS[name]))
 
 
-def schema():
-    return HEADER + b"BEGIN TRANSACTION;\n" + b"".join(
-        f"CREATE TABLE {name} ({definition(name)});\n".encode() for name in TABLES)
+def schema(header=HEADER):
+    definitions = {name: definition(name) for name in TABLES}
+    if header == LEGACY_HEADER:
+        definitions["subscriptions"] = definitions["subscriptions"].removesuffix(", calendar_uid TEXT")
+    return header + b"BEGIN TRANSACTION;\n" + b"".join(
+        f"CREATE TABLE {name} ({columns});\n".encode() for name, columns in definitions.items())
 
 
 def target(name):
@@ -124,8 +128,11 @@ def stage(db, path):
     for name in TABLES:
         db.execute(f"CREATE TEMP TABLE incoming_{name} ({definition(name)})")
     with Path(path).open("rb") as src:
-        start = schema()
-        if src.read(len(start)) != start:
+        header = src.readline(100)
+        if header not in (HEADER, LEGACY_HEADER):
+            raise Problem("请选择由 CheckSub 导出的 .sql 文件。")
+        start = schema(header)
+        if src.read(len(start)-len(header)) != start[len(header):]:
             raise Problem("请选择由 CheckSub 导出的 .sql 文件。")
         digest = hashlib.sha256(start)
         while True:
@@ -142,7 +149,9 @@ def stage(db, path):
             name = match[1]
             pos = match.end()
             values = []
-            for i, kind in enumerate(KINDS[name]):
+            legacy_subscription = header == LEGACY_HEADER and name == "subscriptions"
+            kinds = KINDS[name][:-1] if legacy_subscription else KINDS[name]
+            for i, kind in enumerate(kinds):
                 if i:
                     if line[pos:pos+1] != ",":
                         raise Problem(BAD)
@@ -152,6 +161,9 @@ def stage(db, path):
             if line[pos:] != ");\n":
                 raise Problem(BAD)
             record = dict(zip(COLUMNS[name], values))
+            if legacy_subscription:
+                record["calendar_uid"] = legacy_calendar_uid(record)
+                values.append(record["calendar_uid"])
             validate_record(name, record)
             marks = ",".join("?" for _ in values)
             db.execute(f"INSERT INTO temp.incoming_{name} VALUES ({marks})", values)
@@ -166,6 +178,8 @@ def validate_record(name, row):
         if not (0 < row["id"] < 2**63-1 and 0 < row["version"] < 2**63-1):
             raise Problem(BAD)
         (validate_subscription if name == "subscriptions" else validate_payment)(row)
+        if name == "subscriptions" and not re.fullmatch(r"[0-9a-f]{32}", row["calendar_uid"]):
+            raise Problem(BAD)
     elif name == "subscription_reminders":
         valid_date(row["remind_on"], "提醒日")
     elif name == "categories":

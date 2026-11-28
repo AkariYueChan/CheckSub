@@ -66,7 +66,7 @@ struct UpcomingProvider: TimelineProvider {
         // One entry per local midnight through the first day of next month, then reload.
         let midnights = today.lastDayOfMonth.epochDay - today.epochDay + 1
         let entries = Upcoming.entryDates(from: now, count: midnights, timeZone: timeZone).map { Self.live(at: $0, rules: rules, timeZone: timeZone) }
-        return Timeline(entries: entries, policy: .atEnd)
+        return Timeline(entries: entries, policy: rules == nil ? .after(now.addingTimeInterval(30 * 60)) : .atEnd)
     }
 
     static func live(at date: Date, rules: [WidgetRule]?, timeZone: TimeZone = .current) -> UpcomingEntry {
@@ -100,9 +100,9 @@ enum UpcomingSamples {
 // MARK: - Copy
 
 enum UpcomingCopy {
-    /// Shown when no snapshot can be read. With the macOS Downloads-folder snapshot that means not enabled yet.
+    /// The file may be absent or macOS may have denied this extension access.
     static func notSynced(downloads: Bool = WidgetSnapshot.usesDownloadsFolder) -> String {
-        downloads ? "在 CheckSub 菜单「账本 → 桌面小组件」开启" : "打开 CheckSub 后显示"
+        downloads ? "在 CheckSub「账本 → 桌面小组件」检查共享" : "打开 CheckSub 后显示"
     }
 }
 

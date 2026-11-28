@@ -144,7 +144,7 @@ struct MacRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macShowTab)) { note in
             if let raw = note.object as? String, let next = AppTab(rawValue: raw), store.dashboard != nil { tab = next }
         }
-        .onOpenURL { openAll($0) }
+        .onOpenURL { openLedgerLink($0) }
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
@@ -213,12 +213,21 @@ struct MacRootView: View {
         showPayments = true
     }
 
-    /// checksub://all：切到「全部」；正在示例账本时退出示例。已打开编辑器时不退出示例，避免丢掉未保存的草稿。
-    private func openAll(_ url: URL) {
-        guard url == WidgetSnapshot.allURL else { return }
-        tab = .all
-        if store.demo && editor == nil {
-            Task { await store.setDemo(false) }
+    private func openLedgerLink(_ url: URL) {
+        if url == WidgetSnapshot.allURL {
+            tab = .all
+            if store.demo && editor == nil { Task { await store.setDemo(false) } }
+        } else {
+            let parts = url.pathComponents
+            guard url.scheme == "checksub", url.host == "calendar", parts.count == 3,
+                  parts[1].range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil,
+                  CivilDate(parts[2]) != nil,
+                  editor == nil, !showPayments, !showWidget else { return }
+            tab = .overview
+            Task {
+                if store.demo { await store.setDemo(false) }
+                store.selectMonth(String(parts[2].prefix(7)))
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -311,7 +320,7 @@ struct MacTabSwitcher: View {
 struct MacWidgetSheet: View {
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.dismiss) private var dismiss
-    @State private var working = false
+    @State private var result: String?
     @State private var confirmOff = false
 
     var body: some View {
@@ -325,7 +334,7 @@ struct MacWidgetSheet: View {
                     .background(Color.brand.opacity(0.14), in: .rect(cornerRadius: 11))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("桌面小组件").font(.system(size: 18, weight: .bold))
-                    Text(enabled ? "已开启 · 随账本自动更新" : "未开启")
+                    Text(enabled ? "已开启 · 主应用共享排期" : "未开启")
                         .font(.system(size: 14))
                         .foregroundStyle(enabled ? Color.brand : Color.secondary)
                 }
@@ -336,26 +345,25 @@ struct MacWidgetSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("保存位置：下载/CheckSub Widget", systemImage: "folder")
                 Label("保存内容：订阅名称、周期、续费日和到期日，账本变化后自动更新。", systemImage: "doc.text")
-                Label("随时可以关闭，关闭时会清除这个文件夹里的数据，账本中的订阅不受影响。", systemImage: "trash")
+                Label("若小组件一直没有数据，请在系统设置中检查下载文件夹权限，返回此处重新同步。", systemImage: "info.circle")
             }
             .font(.system(size: 14))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            if let result { Text(result).font(.callout).fixedSize(horizontal: false, vertical: true) }
             Divider()
             HStack {
                 Button("完成") { dismiss() }
                     .controlSize(.large)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                if working { ProgressView().controlSize(.small) }
                 if enabled {
+                    Button("重新同步") { set(true) }
                     Button("关闭并清除…", role: .destructive) { confirmOff = true }
-                        .disabled(working)
                 } else {
                     Button("开启本地小组件") { set(true) }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
-                        .disabled(working)
                 }
             }
         }
@@ -370,11 +378,11 @@ struct MacWidgetSheet: View {
     }
 
     private func set(_ on: Bool) {
-        guard !working else { return }
-        working = true
-        Task {
-            await store.setLocalWidgetEnabled(on)
-            working = false
+        do {
+            try store.setLocalWidgetEnabled(on)
+            result = on ? "排期文件已就绪，已请求 macOS 刷新小组件。" : "已关闭排期共享。"
+        } catch {
+            result = "无法更新小组件共享：" + error.localizedDescription
         }
     }
 }

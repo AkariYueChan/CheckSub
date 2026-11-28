@@ -29,7 +29,7 @@ CURRENCIES = {
 CYCLES = {"monthly": 1, "quarterly": 3, "yearly": 12}
 LEGACY_FIELDS = ("name", "amount", "currency", "cycle", "renewal_date", "end_date", "category", "notes")
 FIELDS = LEGACY_FIELDS + ("interval_days", "payment_method_id")
-PAYMENT_KINDS = {"bank_card", "alipay", "wechat_pay", "gift_card", "paypal"}
+PAYMENT_KINDS = {"bank_card", "alipay", "wechat_pay", "gift_card", "paypal", "apple_pay"}
 MOP_PER_HKD = Fraction("1.03")  # Monetary Authority of Macao's linked exchange rate.
 QUOTED_CURRENCIES = tuple(code for code in CURRENCIES if code not in {"EUR", "MOP", "TWD"})
 RATE_URL = "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=" + ",".join(QUOTED_CURRENCIES)
@@ -60,7 +60,8 @@ def initialize(path):
     with database(path) as db:
         if db.execute("PRAGMA application_id").fetchone()[0] == LOGO_LIBRARY_ID:
             raise Problem("请用 --db 指定订阅账本文件，图标库会自动关联。")
-        if db.execute("PRAGMA user_version").fetchone()[0] > 6:
+        schema_version = db.execute("PRAGMA user_version").fetchone()[0]
+        if schema_version > 7:
             raise Problem("此账本由更新版本创建，请使用新版月账打开。")
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("""
@@ -87,7 +88,13 @@ def initialize(path):
         db.execute("INSERT OR IGNORE INTO logo_library_link VALUES(1,?)", (uuid4().hex,))
         # A retry after interruption must identify the same companion file.
         db.commit()
+        # Replacing the referenced payment table requires disabling FK actions before
+        # BEGIN. The migration checks all references before committing the new schema.
+        if schema_version < 7:
+            db.execute("PRAGMA foreign_keys=OFF")
         migrate(db, path)
+        db.commit()
+        db.execute("PRAGMA foreign_keys=ON")
         seed = json.loads((ROOT / "rates.json").read_text(), parse_float=Decimal)
         today = date.today().isoformat()
         if seed["date"] <= today and not db.execute("SELECT 1 FROM exchange").fetchone():
@@ -99,7 +106,7 @@ def initialize(path):
 def migrate(db, path):
     db.execute("BEGIN IMMEDIATE")
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version > 6:
+    if version > 7:
         raise Problem("此账本由更新版本创建，请使用新版月账打开。")
     if version < 2:
         migrate_billing_fields(db)
@@ -126,14 +133,41 @@ def migrate(db, path):
     if version < 6:
         db.execute("ALTER TABLE subscriptions ADD COLUMN prepaid INTEGER NOT NULL DEFAULT 0 CHECK(prepaid IN (0,1) AND (prepaid=0 OR (end_date IS NOT NULL AND end_date>=renewal_date AND cycle='monthly' AND interval_days IS NULL)))")
         db.execute("ALTER TABLE subscriptions ADD COLUMN include_in_bill INTEGER NOT NULL DEFAULT 1 CHECK(include_in_bill IN (0,1) AND (prepaid=1 OR include_in_bill=1))")
-        db.execute("PRAGMA user_version=6")
+    if 2 <= version < 7:
+        counter = db.execute("SELECT seq FROM sqlite_sequence WHERE name='payment_methods'").fetchone()
+        create_payments_table(db, "payment_methods_v7")
+        db.execute("INSERT INTO payment_methods_v7 SELECT * FROM payment_methods")
+        db.execute("DROP TABLE payment_methods")
+        db.execute("ALTER TABLE payment_methods_v7 RENAME TO payment_methods")
+        if counter:
+            db.execute("DELETE FROM sqlite_sequence WHERE name='payment_methods'")
+            db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES ('payment_methods',?)", (counter[0],))
+    if version < 7:
+        db.execute("ALTER TABLE subscriptions ADD COLUMN calendar_uid TEXT")
+        for row in db.execute("SELECT id,name,renewal_date FROM subscriptions"):
+            db.execute("UPDATE subscriptions SET calendar_uid=? WHERE id=?", (legacy_calendar_uid(row), row["id"]))
+        db.execute("CREATE UNIQUE INDEX subscriptions_calendar_uid ON subscriptions(calendar_uid)")
+        db.execute("""CREATE TRIGGER assign_calendar_uid AFTER INSERT ON subscriptions
+                      WHEN NEW.calendar_uid IS NULL BEGIN
+                        UPDATE subscriptions SET calendar_uid=lower(hex(randomblob(16))) WHERE id=NEW.id;
+                      END""")
+        if db.execute("PRAGMA main.foreign_key_check").fetchone():
+            raise sqlite3.IntegrityError("付款方式关联检查失败。")
+        db.execute("PRAGMA user_version=7")
 
 
-def migrate_billing_fields(db):
-    db.execute("""
-        CREATE TABLE payment_methods (
+def legacy_calendar_uid(row):
+    # v1 backups have no event identifier. Migrating and re-importing the same row
+    # must produce the same identifier, including on a second Mac.
+    data = json.dumps([row["id"], row["name"], row["renewal_date"]], ensure_ascii=False).encode()
+    return hashlib.sha256(data).hexdigest()[:32]
+
+
+def create_payments_table(db, table):
+    db.execute(f"""
+        CREATE TABLE {table} (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL CHECK(kind IN ('bank_card','alipay','wechat_pay','gift_card','paypal')),
+            kind TEXT NOT NULL CHECK(kind IN ('bank_card','alipay','wechat_pay','gift_card','paypal','apple_pay')),
             label TEXT NOT NULL DEFAULT '', network TEXT NOT NULL DEFAULT '',
             last4 TEXT NOT NULL DEFAULT '' CHECK(last4='' OR last4 GLOB '[0-9][0-9][0-9][0-9]'),
             notes TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
@@ -141,6 +175,10 @@ def migrate_billing_fields(db):
             UNIQUE(kind,label,network,last4,notes)
         )
     """)
+
+
+def migrate_billing_fields(db):
+    create_payments_table(db, "payment_methods")
     db.execute("""
         ALTER TABLE subscriptions ADD COLUMN interval_days INTEGER CHECK (
             (cycle IN ('monthly','quarterly','yearly') AND interval_days IS NULL)
@@ -536,6 +574,28 @@ def charge_date(subscription, month):
     if subscription["end_date"] and due > subscription["end_date"]:
         return None
     return due
+
+
+def calendar_events(db, month):
+    """One all-day event per subscription and day, using the billing engine's actual dates."""
+    db.execute("BEGIN")
+    first = month.replace(day=1).isoformat()
+    last = month.replace(day=calendar.monthrange(month.year, month.month)[1]).isoformat()
+    reminders = {}
+    for row in db.execute("SELECT subscription_id,remind_on FROM subscription_reminders WHERE remind_on BETWEEN ? AND ?", (first, last)):
+        reminders.setdefault(row["subscription_id"], []).append(row["remind_on"])
+    events = []
+    for row in db.execute("SELECT id,calendar_uid,name,cycle,interval_days,renewal_date,end_date,prepaid,include_in_bill FROM subscriptions"):
+        sub = dict(row)
+        days = {day: ["已付清" if sub["prepaid"] else "扣款"] for day in charge_dates(sub, month)}
+        end = sub["end_date"]
+        if end and first <= end <= last:
+            days.setdefault(end, []).append("到期")
+        for day in reminders.get(sub["id"], []):
+            days.setdefault(day, []).append("提醒")
+        for day, kinds in days.items():
+            events.append(dict(uid=sub["calendar_uid"], day=day, title=sub["name"] + " · " + "、".join(kinds)))
+    return sorted(events, key=lambda event: (event["day"], event["title"], event["uid"]))
 
 
 def next_charge(subscription, today):

@@ -193,18 +193,24 @@ enum NativeLedger {
     }
 
     #if os(macOS)
-    func setLocalWidgetEnabled(_ enabled: Bool) async {
-        guard WidgetSnapshot.usesDownloadsFolder, let snapshot = dashboard, !demo else { return }
-        guard testID == nil else { issue = "请在本机账本中设置桌面小组件。"; return }
-        do {
-            if enabled {
-                try WidgetSnapshot.write(widgetRules(snapshot))
-            } else {
-                try WidgetSnapshot.removeLocalSnapshot()
-            }
-            localWidgetEnabled = enabled
-            preferences.set(enabled, forKey: "publishLocalWidget")
-        } catch { issue = "无法更新桌面小组件：" + error.localizedDescription }
+    func addCalendarMonth(_ month: String) async throws -> String {
+        guard !demo, dashboard?.month == month, navigationMonth == month else { throw LocalIssue("请先打开本机账本的目标月份。") }
+        let data = try await NativeLedger.request("GET", "/api/calendar?month=" + month)
+        let days = try JSONDecoder().decode(Envelope<[SubscriptionCalendarDay]>.self, from: data).payload
+        return try await MonthCalendarExporter.shared.add(days, month: month)
+    }
+
+    func setLocalWidgetEnabled(_ enabled: Bool) throws {
+        guard WidgetSnapshot.usesDownloadsFolder, let snapshot = dashboard, !demo, testID == nil else {
+            throw LocalIssue("请在本机账本中设置桌面小组件。")
+        }
+        if enabled {
+            if try !WidgetSnapshot.write(widgetRules(snapshot)) { WidgetSnapshot.reload() }
+        } else {
+            try WidgetSnapshot.removeLocalSnapshot()
+        }
+        localWidgetEnabled = enabled
+        preferences.set(enabled, forKey: "publishLocalWidget")
     }
     #endif
 

@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from ledger import (Problem, create_category, create_custom_logo, currency, custom_logo_entry,
+from ledger import (Problem, calendar_events, create_category, create_custom_logo, currency, custom_logo_entry,
                     dashboard, database, delete_category, delete_custom_logo, delete_payment,
                     delete_subscription, initialize, refresh_rates, save_payment, save_subscription,
                     selected_month)
@@ -111,6 +111,13 @@ def api(method, target, body):
             with database(ledger_path) as db:
                 result = dashboard(db, month, demo=demo, today=today)
             result["fx"]["refreshing"] = updater.lock.locked()
+            status = 200
+        elif method == "GET" and url.path == "/api/calendar":
+            if demo:
+                raise Problem("示例账本无法添加到系统日历。", 403)
+            month = selected_month(query.get("month", [None])[0], date.today())
+            with database(ledger_path) as db:
+                result = calendar_events(db, month)
             status = 200
         elif method == "GET" and url.path == "/api/brands":
             with read_library(ledger_path) as db:

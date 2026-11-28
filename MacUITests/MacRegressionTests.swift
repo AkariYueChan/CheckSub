@@ -64,6 +64,50 @@ final class MacRegressionTests: XCTestCase {
         if indicator.exists { XCTAssertTrue(indicator.waitForNonExistence(timeout: 8)) }
     }
 
+    func testCalendarEmptyMonthAndApplePayOptionalCard() {
+        let app = launch(theme: "dark")
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        let calendar = item("overview.calendar.add")
+        if !calendar.isHittable {
+            let scroll = app.scrollViews.containing(.button, identifier: "overview.calendar.add").firstMatch
+            let bar = scroll.scrollBars.firstMatch
+            if bar.exists {
+                bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.10))
+                    .click(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36)))
+            } else {
+                app.typeKey(.pageDown, modifierFlags: [])
+            }
+        }
+        XCTAssertTrue(calendar.isHittable, app.windows.firstMatch.debugDescription)
+        calendar.click()
+        XCTAssertTrue(waitForLabel(item("overview.calendar.result"), "没有需要添加"))
+        app.typeKey("p", modifierFlags: [.command, .option])
+        item("payment.empty.add").click()
+        item("payment.kind.apple_pay").click()
+        item("payment.form.save").click()
+        let row = app.windows["main"].buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "payment.row.")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.click()
+        XCTAssertEqual(item("payment.network").value as? String ?? "", "")
+        item("payment.network.VISA").click()
+        let tail = item("payment.last4")
+        if !tail.isHittable {
+            let bar = app.scrollViews.containing(.textField, identifier: "payment.last4").firstMatch.scrollBars.firstMatch
+            if bar.exists {
+                bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+                    .click(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            } else {
+                app.typeKey(.pageDown, modifierFlags: [])
+            }
+        }
+        replaceText(tail, "1234")
+        item("payment.form.save").click()
+        XCTAssertTrue(item("payment.form.save").waitForNonExistence(timeout: 5))
+        row.click()
+        XCTAssertEqual(item("payment.network").value as? String, "VISA")
+        XCTAssertEqual(item("payment.last4").value as? String, "1234")
+    }
+
     func testManualRateRefreshShowsAnOutcomeAndAllowsRetry() {
         let app = launch(theme: "dark")
         let button = app.buttons["overview.fx.refresh"].firstMatch

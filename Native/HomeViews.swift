@@ -280,6 +280,7 @@ enum Fmt {
         case "alipay": return "支付宝"
         case "wechat_pay": return "微信支付"
         case "gift_card": return "礼品卡"
+        case "apple_pay": return "Apple Pay"
         case "paypal": return "PayPal"
         default: return p.kind
         }
@@ -287,7 +288,7 @@ enum Fmt {
     static func paymentLine(_ p: Payment) -> String {
         let title = paymentName(p)
         var parts = [title]
-        if p.kind == "bank_card", !p.network.isEmpty, !title.localizedCaseInsensitiveContains(p.network) {
+        if (p.kind == "bank_card" || p.kind == "apple_pay"), !p.network.isEmpty, !title.localizedCaseInsensitiveContains(p.network) {
             parts.append(p.network)
         }
         if !p.last4.isEmpty { parts.append("尾号 " + p.last4) }
@@ -380,6 +381,8 @@ struct OverviewScreen: View {
     #if os(macOS)
     let width: CGFloat
     @State private var scrollPosition = ScrollPosition(edge: .top)
+    @State private var addingToCalendar = false
+    @State private var calendarNotice: String?
     #endif
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -411,7 +414,8 @@ struct OverviewScreen: View {
             rateFeedback = nil
             scrollPosition.scrollTo(edge: .top)
         }
-        .onChange(of: store.importGeneration) { selectedDay = nil }
+        .onChange(of: store.dashboard?.month) { calendarNotice = nil }
+        .onChange(of: store.importGeneration) { selectedDay = nil; calendarNotice = nil }
         .onReceive(NotificationCenter.default.publisher(for: .macShiftMonth)) { note in shiftMonth(note.object as? Int) }
         .onReceive(NotificationCenter.default.publisher(for: .macSaveNow)) { _ in if !store.demo { saveNow() } }
         #endif
@@ -1097,6 +1101,31 @@ struct OverviewScreen: View {
             HStack {
                 Text("月历").font(.scaled(.headline, mac: 18, weight: .semibold))
                 Spacer()
+                #if os(macOS)
+                if !store.demo {
+                    Button {
+                        guard !addingToCalendar else { return }
+                        addingToCalendar = true
+                        calendarNotice = nil
+                        let generation = store.importGeneration
+                        Task {
+                            defer { addingToCalendar = false }
+                            let message: String
+                            do { message = try await store.addCalendarMonth(d.month) }
+                            catch { message = error.localizedDescription }
+                            if store.navigationMonth == d.month, store.importGeneration == generation, !store.demo {
+                                calendarNotice = message
+                            }
+                        }
+                    } label: {
+                        Label(addingToCalendar ? "添加中…" : "添加到日历", systemImage: "calendar.badge.plus")
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(addingToCalendar || store.navigationMonth != d.month)
+                    .help("把整月的扣款、到期和提醒日期添加到系统默认日历")
+                    .accessibilityIdentifier("overview.calendar.add")
+                }
+                #endif
                 if selectedDay != nil {
                     Button("显示整月") { selectedDay = nil }
                         .macFont(14, .medium)
@@ -1104,6 +1133,12 @@ struct OverviewScreen: View {
                         .controlSize(Fmt.buttonSize)
                 }
             }
+            #if os(macOS)
+            if let calendarNotice, !store.demo {
+                Text(calendarNotice).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("overview.calendar.result")
+            }
+            #endif
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(Array(headings.enumerated()), id: \.offset) { index, name in
                     Text(name).font(.scaled(.caption, mac: 13, weight: .semibold))
