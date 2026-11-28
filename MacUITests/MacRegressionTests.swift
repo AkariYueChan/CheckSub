@@ -1,0 +1,459 @@
+import XCTest
+import AppKit
+
+/// Mac regression paths on a separate ledger (Debug builds read `-CheckSubUITest <UUID>` and open
+/// Application Support/CheckSub/<UUID>; the user's ledger is never opened).
+final class MacRegressionTests: XCTestCase {
+    private let ledgerID = UUID().uuidString
+    private let subscriptionName = "回归测试订阅"
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func launch(theme: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        // 测试账本的主题偏好存放在独立 suite，读不到启动参数；这里用系统外观让 App 以浅色或深色启动。
+        app.launchArguments = ["-CheckSubUITest", ledgerID, "-AppleInterfaceStyle", theme == "dark" ? "Dark" : "Light"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["overview.total"].waitForExistence(timeout: 30), "账本未打开")
+        return app
+    }
+
+    private func attach(_ app: XCUIApplication, _ title: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = title
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func waitForLabel(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 10) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text), object: element)
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    private func replaceText(_ field: XCUIElement, _ text: String) {
+        field.click()
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText(text)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, towardsBottom: Bool) {
+        guard !element.isHittable else { return }
+        let scroll = app.scrollViews.firstMatch
+        let bar = scroll.scrollBars.firstMatch
+        if bar.exists {
+            let from = CGVector(dx: 0.5, dy: towardsBottom ? 0.12 : 0.88)
+            let to = CGVector(dx: 0.5, dy: towardsBottom ? 0.98 : 0.02)
+            bar.coordinate(withNormalizedOffset: from)
+                .click(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: to))
+        } else {
+            scroll.scroll(byDeltaX: 0, deltaY: towardsBottom ? -1100 : 1100)
+        }
+    }
+
+    private func showDemo(_ app: XCUIApplication) {
+        let demo = app.buttons["查看示例"].firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 10))
+        reveal(demo, in: app, towardsBottom: true)
+        demo.click()
+    }
+
+    private func waitForInputIndicator(_ app: XCUIApplication) {
+        let indicator = app.dialogs.containing(.button, identifier: "InputSource").firstMatch
+        if indicator.exists { XCTAssertTrue(indicator.waitForNonExistence(timeout: 8)) }
+    }
+
+    func testThemeSwitchAcrossBothToolbars() {
+        let app = launch(theme: "light")
+        let theme = app.buttons["toolbar.theme"].firstMatch
+        func checkAndCapture(_ value: String, _ name: String) {
+            XCTAssertTrue(waitForLabel(theme, value))
+            XCTAssertEqual(theme.label, "切换深浅主题")
+            let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+            XCTAssertTrue(app.buttons["bottom.add"].isHittable)
+        }
+        // Begin in a known appearance even when the host uses a different system theme.
+        if theme.value as? String != "深色" { theme.click() }
+        checkAndCapture("深色", "toolbar-dark-overview")
+        let payment = app.buttons["付款方式"].firstMatch
+        theme.hover()
+        let normal = payment.screenshot()
+        payment.hover()
+        let hovered = payment.screenshot()
+        XCTAssertNotEqual(normal.pngRepresentation, hovered.pngRepresentation, "付款方式悬停时应有可见反馈")
+        payment.click()
+        XCTAssertTrue(app.buttons["payment.done"].waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.buttons["payment.done"].waitForNonExistence(timeout: 5))
+        app.buttons["bottom.all"].click()
+        checkAndCapture("深色", "toolbar-dark-all")
+        theme.click()
+        checkAndCapture("浅色", "toolbar-light-all")
+        app.typeKey("1", modifierFlags: .command)
+        checkAndCapture("浅色", "toolbar-light-overview")
+        theme.click()
+        app.terminate()
+        let reopened = launch(theme: "light")
+        XCTAssertTrue(waitForLabel(reopened.buttons["toolbar.theme"].firstMatch, "深色"))
+    }
+
+    func testDemoSearchDoesNotHideLocalLedgerAndShortcutsRespectTheSheet() {
+        let app = launch(theme: "light")
+        let month = app.buttons["overview.month"]
+        let initial = month.label
+        showDemo(app)
+        app.buttons["bottom.all"].click()
+        let search = app.textFields["all.search"]
+        replaceText(search, "nonexistent-example-name")
+        XCTAssertTrue(app.descendants(matching: .any)["all.clearNarrowing"].waitForExistence(timeout: 5))
+        app.typeKey("]", modifierFlags: .command)
+        app.buttons["返回我的账本"].firstMatch.click()
+        XCTAssertEqual(search.value as? String, "")
+        app.buttons["bottom.overview"].click()
+        XCTAssertEqual(month.label, initial)
+        app.buttons["bottom.add"].click()
+        XCTAssertTrue(app.descendants(matching: .any)["subscription.name"].waitForExistence(timeout: 5))
+        app.typeKey("2", modifierFlags: .command)
+        app.typeKey("]", modifierFlags: .command)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        XCTAssertEqual(month.label, initial)
+    }
+
+    func testExpirySelectionCancellationAndPersistence() {
+        let app = launch(theme: "dark")
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        let choose = item("subscription.end.choose")
+        let selected = item("subscription.end")
+        let confirm = item("subscription.end.confirm")
+        let done = item("subscription.done")
+        let edit = app.buttons["编辑 到期测试"].firstMatch
+        app.buttons["bottom.add"].click()
+        replaceText(item("subscription.name"), "到期测试")
+        replaceText(item("subscription.amount"), "12")
+        XCTAssertTrue(waitForLabel(item("subscription.autosave"), "已自动保存"))
+        waitForInputIndicator(app)
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.click()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        let panel = app.popovers.firstMatch
+        let calendarShot = XCTAttachment(screenshot: panel.screenshot())
+        calendarShot.name = "expiry-calendar"
+        calendarShot.lifetime = .keepAlways
+        add(calendarShot)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(choose.exists, "取消选择应保留未设到期日")
+        choose.click()
+        // AppKit exposes the graphical calendar as one AXDatePicker. Browse next month,
+        // then choose an interior day. Browsing alone must leave the popover open.
+        let calendar = item("subscription.end.calendar")
+        calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.08)).click()
+        XCTAssertTrue(confirm.isHittable)
+        calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.57)).click()
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        let savedDate = selected.value as? String
+        XCTAssertFalse((savedDate ?? "").isEmpty)
+        XCTAssertTrue(waitForLabel(item("subscription.autosave"), "已自动保存"))
+        done.click()
+        app.buttons["bottom.all"].click()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        reveal(edit, in: app, towardsBottom: true)
+        edit.click()
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertEqual(selected.value as? String, savedDate)
+        item("subscription.end.clear").click()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel(item("subscription.autosave"), "已自动保存"))
+        done.click()
+        edit.click()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        let paid = app.radioButtons["已一次性付清"].firstMatch
+        paid.click()
+        choose.click()
+        item("subscription.end.cancel").click()
+        XCTAssertTrue(choose.exists)
+        choose.click()
+        confirm.click()
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertFalse(item("subscription.end.clear").exists, "一次付清需要到期日")
+        XCTAssertTrue(waitForLabel(item("subscription.autosave"), "已自动保存"))
+        let editorShot = XCTAttachment(screenshot: app.sheets.firstMatch.screenshot())
+        editorShot.name = "expiry-prepaid"
+        editorShot.lifetime = .keepAlways
+        add(editorShot)
+        done.click()
+    }
+
+    func testDraftExplainsMissingAmountAndDeletedPayment() {
+        let app = launch(theme: "light")
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        app.buttons["bottom.add"].click()
+        let name = item("subscription.name")
+        replaceText(name, "Draft")
+        item("subscription.done").click()
+        let reason = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "还没有保存", "还没有保存")).firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
+        let newPayment = item("subscription.payment.new")
+        if !newPayment.isHittable {
+            let bar = app.sheets.firstMatch.scrollViews.firstMatch.scrollBars.firstMatch
+            let thumb = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+            thumb.click(forDuration: 0.2, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.46)))
+        }
+        newPayment.click()
+        item("payment.kind.paypal").click()
+        item("payment.form.save").click()
+        XCTAssertTrue(item("payment.form.save").waitForNonExistence(timeout: 5))
+        item("subscription.payment.manage").click()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "payment.row.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.rightClick()
+        let remove = app.menuItems["删除付款方式…"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.click()
+        app.windows["main"].buttons["确认删除"].firstMatch.click()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        item("payment.done").click()
+        XCTAssertTrue(item("subscription.payment.notice").waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Draft")
+        item("subscription.done").click()
+        app.windows.descendants(matching: .button).matching(NSPredicate(format: "title == %@ OR label == %@ OR identifier == %@", "放弃，不创建订阅", "放弃，不创建订阅", "subscription.discard.confirm")).firstMatch.click()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+    }
+
+    func testDemoPreservesWindowAndAllowsResizing() {
+        let app = launch(theme: "light")
+        let window = app.windows.firstMatch
+        let demo = app.buttons["查看示例"].firstMatch
+        let exitDemo = app.buttons["返回我的账本"].firstMatch
+
+        func resize(to size: CGSize) {
+            let old = window.frame
+            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+                .withOffset(CGVector(dx: -3, dy: -3))
+            corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(
+                CGVector(dx: size.width - old.width, dy: size.height - old.height)))
+            XCTAssertEqual(window.frame.width, size.width, accuracy: 4)
+            XCTAssertEqual(window.frame.height, size.height, accuracy: 4)
+        }
+        func assertInsideWindow(_ element: XCUIElement) {
+            XCTAssertTrue(element.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(element.frame.minX, window.frame.minX)
+            XCTAssertLessThanOrEqual(element.frame.maxX, window.frame.maxX)
+        }
+
+        resize(to: CGSize(width: 800, height: 595))
+        let before = window.frame
+        showDemo(app)
+        assertInsideWindow(exitDemo)
+        XCTAssertEqual(window.frame, before)
+        app.typeKey("]", modifierFlags: .command)
+        assertInsideWindow(app.buttons["回到本月"].firstMatch)
+        assertInsideWindow(app.buttons["立即保存"].firstMatch)
+        app.typeKey("t", modifierFlags: .command)
+
+        resize(to: CGSize(width: 610, height: 505))
+        assertInsideWindow(app.buttons["overview.month"])
+        assertInsideWindow(app.buttons["付款方式"].firstMatch)
+        assertInsideWindow(exitDemo)
+        let snapshot = XCTAttachment(screenshot: window.screenshot())
+        snapshot.name = "compact-demo"
+        snapshot.lifetime = .keepAlways
+        add(snapshot)
+
+        resize(to: CGSize(width: 560, height: 440))
+        app.typeKey("]", modifierFlags: .command)
+        assertInsideWindow(app.buttons["回到本月"].firstMatch)
+        app.typeKey("2", modifierFlags: .command)
+        assertInsideWindow(app.descendants(matching: .any)["filter.category"])
+        app.typeKey("1", modifierFlags: .command)
+        assertInsideWindow(exitDemo)
+        resize(to: CGSize(width: 1040, height: 650))
+        assertInsideWindow(exitDemo)
+        resize(to: CGSize(width: 720, height: 565))
+        let beforeExit = window.frame
+        exitDemo.click()
+        XCTAssertTrue(demo.waitForExistence(timeout: 5))
+        XCTAssertEqual(window.frame, beforeExit)
+    }
+
+    func testDemoMonthNavigationAndRestoredTotals() throws {
+        let app = launch(theme: "light")
+        showDemo(app)
+        let exitDemo = app.buttons["返回我的账本"].firstMatch
+        XCTAssertTrue(exitDemo.waitForExistence(timeout: 10))
+        let month = app.buttons["overview.month"]
+        let total = app.descendants(matching: .any)["overview.total"]
+        let yearMonth = month.label
+        let currentTotal = total.label
+
+        app.buttons["下个月"].firstMatch.click()
+        XCTAssertTrue(app.buttons["回到本月"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(month.label, yearMonth)
+        app.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(waitForLabel(month, yearMonth))
+        XCTAssertEqual(total.label, currentTotal)
+
+        month.click()
+        let calendar = Calendar(identifier: .gregorian)
+        let year = calendar.component(.year, from: Date())
+        let target = calendar.component(.month, from: Date()) == 2 ? 3 : 2
+        let choice = app.buttons["month.choice.\(target)"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.click()
+        XCTAssertTrue(waitForLabel(month, "\(year) 年 \(target) 月"))
+        app.buttons["回到本月"].firstMatch.click()
+        XCTAssertTrue(waitForLabel(month, yearMonth))
+        XCTAssertEqual(total.label, currentTotal)
+        attach(app, "示例账本切换月份后")
+        exitDemo.click()
+        XCTAssertTrue(app.descendants(matching: .any)["overview.share.empty"].waitForExistence(timeout: 5))
+    }
+
+    func testLedgerNavigationCurrencyAutosaveAndFilters() {
+        attachLedgerID()
+        var app = launch(theme: "light")
+
+        let tabs = app.descendants(matching: .any)["bottom.tabs"]
+        XCTAssertTrue(tabs.exists)
+        XCTAssertTrue(tabs.descendants(matching: .any)["纵览"].exists, "导航缺少「纵览」文字")
+        XCTAssertTrue(tabs.descendants(matching: .any)["全部"].exists, "导航缺少「全部」文字")
+        XCTAssertTrue(app.descendants(matching: .any)["overview.share.empty"].exists, "新账本应显示暂无支出占比")
+        attach(app, "纵览 · 浅色")
+
+        let currency = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "显示币种")).firstMatch
+        XCTAssertTrue(currency.exists)
+        currency.click()
+        let usd = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "USD")).firstMatch
+        XCTAssertTrue(usd.waitForExistence(timeout: 5), "币种菜单没有直接列出币种")
+        let options = app.menuItems.matching(NSPredicate(format: "title CONTAINS %@", " · "))
+        XCTAssertGreaterThan(options.count, 3)
+        for index in 0..<options.count {
+            XCTAssertEqual(options.element(boundBy: index).menus.count, 0, "币种菜单出现子菜单")
+        }
+        attach(app, "币种菜单")
+        app.typeKey(.escape, modifierFlags: [])
+
+        app.descendants(matching: .any)["bottom.add"].firstMatch.click()
+        let nameField = app.descendants(matching: .any)["subscription.name"].firstMatch
+        XCTAssertTrue(nameField.waitForExistence(timeout: 10))
+        replaceText(nameField, subscriptionName)
+        replaceText(app.descendants(matching: .any)["subscription.amount"].firstMatch, "12")
+        let status = app.descendants(matching: .any)["subscription.autosave"].firstMatch
+        XCTAssertTrue(waitForLabel(status, "已自动保存"), "新订阅未自动保存")
+        attach(app, "已自动保存 · 新增")
+        waitForInputIndicator(app)
+
+        replaceText(app.descendants(matching: .any)["subscription.amount"].firstMatch, "15")
+        XCTAssertTrue(waitForLabel(status, "已自动保存"), "修改金额后未自动保存")
+        attach(app, "已自动保存 · 修改金额")
+        XCTAssertTrue(app.descendants(matching: .any)["subscription.done"].exists)
+        app.terminate()
+
+        app = launch(theme: "dark")
+        let singleShare = app.descendants(matching: .any)["overview.share.row.0"].firstMatch
+        XCTAssertTrue(singleShare.waitForExistence(timeout: 5), "单分类占比应直接显示在图下方")
+        XCTAssertTrue(singleShare.label.contains("100") && singleShare.label.contains("15"), singleShare.debugDescription)
+        app.descendants(matching: .any)["bottom.tabs"].descendants(matching: .any)["全部"].firstMatch.click()
+        // SwiftUI 会把卡片文字合并进一个 AX 元素，所以不用 staticTexts；用卡片按钮（AX 描述「删除 名称」「编辑 名称」）定位订阅。
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", subscriptionName)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "未点「完成」的订阅在重启后丢失")
+        attach(app, "全部 · 深色")
+
+        // 打开编辑器，核对重启后读回的金额是 15，再关闭表单。
+        let editButton = app.buttons["编辑 " + subscriptionName].firstMatch
+        XCTAssertTrue(editButton.waitForExistence(timeout: 5))
+        reveal(editButton, in: app, towardsBottom: true)
+        editButton.click()
+        let amountField = app.descendants(matching: .any)["subscription.amount"].firstMatch
+        XCTAssertTrue(amountField.waitForExistence(timeout: 10), "编辑器没有打开")
+        let amountText = ((amountField.value as? String) ?? "").replacingOccurrences(of: ",", with: "")
+        XCTAssertEqual(Double(amountText), 15, "修改后的金额未保存，读到的是 " + amountText)
+        app.descendants(matching: .any)["subscription.done"].firstMatch.click()
+        XCTAssertTrue(amountField.waitForNonExistence(timeout: 10), "点「完成」后编辑器没有关闭")
+
+        let category = app.descendants(matching: .any)["filter.category"].firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: 5))
+        reveal(category, in: app, towardsBottom: false)
+        category.click()
+        app.menuItems["未分类"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["filter.clear"].waitForExistence(timeout: 5), "筛选条件未生效")
+        XCTAssertTrue(row.exists, "未分类筛选没有显示新订阅")
+        attach(app, "全部 · 深色 · 有筛选")
+        app.terminate()
+    }
+
+    /// Homelable 的 SVG 含反方向路径。覆盖正常选取流程，防止图标库渲染时意外退出。
+    func testPickSVGAndSearchByChineseName() throws {
+        let app = launch(theme: "light")
+        func control(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any)[id].firstMatch
+        }
+        app.descendants(matching: .any)["bottom.add"].firstMatch.click()
+        for (query, key) in [("Homelable", "homelable"), ("深度求索", "deepseek")] {
+            let picker = control("subscription.logo.pick")
+            XCTAssertTrue(picker.waitForExistence(timeout: 8))
+            picker.click()
+            let search = control("brand.search")
+            XCTAssertTrue(search.waitForExistence(timeout: 8))
+            replaceText(search, query)
+            let result = control("brand." + key)
+            XCTAssertTrue(result.waitForExistence(timeout: 10))
+            waitForInputIndicator(app)
+            result.click()
+            XCTAssertTrue(search.waitForNonExistence(timeout: 6))
+            XCTAssertTrue(control("subscription.logo.reset").waitForExistence(timeout: 6))
+        }
+        app.terminate()
+    }
+
+    func testPaymentDialogFeedbackAndCancelledEditsInDarkMode() {
+        let app = launch(theme: "dark")
+        let theme = app.buttons["toolbar.theme"].firstMatch
+        if theme.value as? String != "深色" { theme.click() }
+        XCTAssertTrue(waitForLabel(theme, "深色"))
+        func item(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+        app.buttons["付款方式"].firstMatch.click()
+        item("payment.empty.add").click()
+        let save = item("payment.form.save")
+        let visa = item("payment.network.VISA")
+        save.hover()
+        let normal = visa.screenshot()
+        visa.hover()
+        XCTAssertNotEqual(normal.pngRepresentation, visa.screenshot().pngRepresentation)
+        save.click()
+        XCTAssertTrue(item("payment.error.network").waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel(item("payment.validation"), "1 处"))
+        XCTAssertFalse(item("payment.error.retry").exists)
+        visa.click()
+        XCTAssertEqual(item("payment.network").value as? String, "VISA")
+        XCTAssertTrue(item("payment.error.network").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(item("payment.validation").exists)
+        save.click()
+
+        let row = app.windows["main"].buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "payment.row.")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.click()
+        let jcb = item("payment.network.JCB")
+        jcb.click()
+        XCTAssertEqual(item("payment.network").value as? String, "JCB")
+        item("payment.form.cancel").click()
+        XCTAssertTrue(jcb.waitForNonExistence(timeout: 5))
+        row.click()
+        XCTAssertEqual(item("payment.network").value as? String, "VISA")
+    }
+
+    private func attachLedgerID() {
+        let note = XCTAttachment(string: ledgerID)
+        note.name = "测试账本 UUID"
+        note.lifetime = .keepAlways
+        add(note)
+    }
+}

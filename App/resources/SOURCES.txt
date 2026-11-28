@@ -1,0 +1,76 @@
+月账 · 内置公司及产品图标
+共 7,689 项，各项的本地 SVG、采用的原图下载地址、提供方和可用的补充出处见logos.sqlite3 的 brands 表及 provenance 字段。
+订阅引用图标的稳定 ID。选择器按中英文名称、产品别名和已确认的品牌归属检索。
+多套配色、深浅背景版、字标、同图套餐等按条目归并。图像经静态 XML 检查，部分单色图使用来源的品牌色，浅色标志可配深色底。
+部分图标按完整可见图形重新取景，原画布坐标保存在 brands.provenance 中的 source_viewbox。白色字标可配深色衬底，以便在浅色头像中阅读。
+brands.provenance 的 dark_plate 记录每个图标的深色显示方式。透明近黑单色图使用亮色轮廓，彩色图保留原色并搭配深色或雾灰色衬底。
+中文副标题采用已收集的中文名、通行名称或产品说明。部分英文品牌还没有中文注名。中文数据如采用 Wikidata，记录中附有 zh_reference。Wikidata 结构化数据按 CC0 提供：https://www.wikidata.org/wiki/Wikidata:Copyright
+
+实际采用的来源及条目数
+dashboard-icons   2,463
+simple-icons   2,015
+iconify-logos   1,222
+vectorlogozone   1,143
+svgl   491
+lobe-icons   342
+official-product   9
+tencent-product-page   3
+wikimedia-commons   1
+
+重点产品的来源
+Apple Music（苹果音乐）
+https://raw.githubusercontent.com/simple-icons/simple-icons/15.0.0/icons/applemusic.svg
+Bahamut Anime Crazy（巴哈姆特動畫瘋）
+https://i2.bahamut.com.tw/anime/logo.svg
+https://ani.gamer.com.tw/
+CodeBuddy（腾讯云代码助手）
+https://5864e0de6f1f4cf1a9444ae3ebb70ce2.app.codebuddy.work/assets/codebuddy-icon.svg
+https://5864e0de6f1f4cf1a9444ae3ebb70ce2.app.codebuddy.work/
+DeepSeek（深度求索）
+https://raw.githubusercontent.com/lobehub/lobe-icons/05260484d9f4de68f90cc87a634ae68fa4043efd/packages/static-svg/icons/deepseek-color.svg
+Google Drive（Google 云端硬盘）
+https://raw.githubusercontent.com/homarr-labs/dashboard-icons/23fc02e7710a66e0c774989f6e78372e9b6c2e15/svg/google-drive.svg
+iCloud / iCloud+（苹果云服务）
+https://raw.githubusercontent.com/simple-icons/simple-icons/15.0.0/icons/icloud.svg
+ima（腾讯 AI 知识管家）
+https://fe-static.ima.myqcloud.com/ima/assets/chat/favicon.svg
+https://ima.qq.com/
+Microsoft 365（微软办公套件）
+https://raw.githubusercontent.com/homarr-labs/dashboard-icons/23fc02e7710a66e0c774989f6e78372e9b6c2e15/svg/microsoft-365.svg
+Tencent Video（腾讯视频）
+https://vfiles.gtimg.cn/tvideo2/channel-vue/assets/logo-Ckf4UreJ.svg
+https://v.qq.com/
+WorkBuddy（腾讯 AI 工作台）
+https://assets.workbuddy.cn/web/workbuddy/12e78bfff102e46c6565bcaf655f6d09f711cd97/assets/logo.svg
+https://www.workbuddy.cn/
+WPS Office（金山办公套件）
+https://qn.cache.wpscdn.cn/kdocs/wpsOfficial/logo/logo-wps-office.svg
+https://www.wps.cn/
+
+来源项目及权利说明
+图标、商标和产品名称归相应权利人。素材集合的代码或汇编许可及单个品牌的权利分别适用。
+
+所用项目版本与出处
+simple-icons   15.0.0
+https://github.com/simple-icons/simple-icons
+https://codeload.github.com/simple-icons/simple-icons/tar.gz/refs/tags/15.0.0
+lobe-icons   05260484d9f4de68f90cc87a634ae68fa4043efd
+https://github.com/lobehub/lobe-icons
+https://codeload.github.com/lobehub/lobe-icons/tar.gz/05260484d9f4de68f90cc87a634ae68fa4043efd
+dashboard-icons   23fc02e7710a66e0c774989f6e78372e9b6c2e15
+https://github.com/homarr-labs/dashboard-icons
+https://codeload.github.com/homarr-labs/dashboard-icons/tar.gz/23fc02e7710a66e0c774989f6e78372e9b6c2e15
+svgl   d11faf16e695c805b87920c496a1746401e23e4b
+https://github.com/pheralb/svgl
+https://codeload.github.com/pheralb/svgl/tar.gz/d11faf16e695c805b87920c496a1746401e23e4b
+vectorlogozone   7442420d3dc3ae97476fc57a64edfbfd7be95e24
+https://github.com/VectorLogoZone/vectorlogozone
+https://codeload.github.com/VectorLogoZone/vectorlogozone/tar.gz/7442420d3dc3ae97476fc57a64edfbfd7be95e24
+iconify-logos   1.2.21
+https://github.com/gilbarbara/logos
+https://registry.npmjs.org/@iconify-json/logos/-/logos-1.2.21.tgz
+official-product   见各项下载地址
+
+
+Wikimedia Commons   爱奇艺条目记录原始文件、版本页面和原图标注。
+腾讯产品页   腾讯文档、腾讯会议、企业微信的原图及页面地址见各项 source 和 evidence。

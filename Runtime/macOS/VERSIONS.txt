@@ -1,0 +1,7 @@
+Python: 3.13.15 (python-build-standalone, macOS arm64, min macOS 11.0)
+SQLite: 3.53.1
+OpenSSL 3.5.7 9 Jun 2026
+Source: uv-managed cpython-3.13.15-macos-aarch64-none
+Upstream build: 20260814, aarch64-apple-darwin, pgo+lto
+Full upstream archive SHA-256: c0ec5fd50fc18f51366eccd2558fa7f3c4bc23bca42fd295b9093e608fb88812
+Bundled sysconfig installation paths are resolved from sys.base_prefix.

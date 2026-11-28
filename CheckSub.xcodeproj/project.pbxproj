@@ -1,0 +1,1175 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		9566D2F46875444099C90B9C = {
+			isa = PBXFileReference;
+			path = WidgetIntegrationTests.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		996385F0A5A6403EAD7C44EE = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = CheckSubWidgetTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E755AC8DA65D4AEEAB93C8B5 = {
+			isa = PBXBuildFile;
+			fileRef = BF32A5A269284C13293B99B4;
+		};
+		FFF1E8C1C2354CA087C59E05 = {
+			isa = PBXBuildFile;
+			fileRef = CBE8DE0AC6C1BD91417EA70C;
+		};
+		F8F9CDE66CEF486892CCDB84 = {
+			isa = PBXBuildFile;
+			fileRef = 9566D2F46875444099C90B9C;
+		};
+		BE0AA7E301094BBEA612735B = {
+			isa = PBXSourcesBuildPhase;
+			files = (E755AC8DA65D4AEEAB93C8B5, FFF1E8C1C2354CA087C59E05, F8F9CDE66CEF486892CCDB84);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B58B1DD65B1B4C6BBEE85815 = {
+			isa = PBXFrameworksBuildPhase;
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F37CD366C4264D0F9690E35F = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubWidgetTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).widgettests";
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CHECKSUB_WIDGET_TESTS";
+			};
+		};
+		AE49A095046A4E838FB5EFD4 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubWidgetTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).widgettests";
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CHECKSUB_WIDGET_TESTS";
+			};
+		};
+		2D888A53D8CA4DA399678311 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F37CD366C4264D0F9690E35F, AE49A095046A4E838FB5EFD4);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		96E160A2CD6F405AAE2ED70B = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2D888A53D8CA4DA399678311;
+			buildPhases = (BE0AA7E301094BBEA612735B, B58B1DD65B1B4C6BBEE85815);
+			buildRules = ();
+			dependencies = ();
+			name = CheckSubWidgetTests;
+			productName = CheckSubWidgetTests;
+			productReference = 996385F0A5A6403EAD7C44EE;
+			productType = com.apple.product-type.bundle.unit-test;
+		};
+
+		CCB4AED218544B44D27A5491 = {
+			isa = PBXFileReference;
+			path = BrandMark.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		589EEA59A87CB22CDD75BE45 = {
+			isa = PBXFileReference;
+			path = BrandPicker.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		8A8A42224514ADB8E0744709 = {
+			isa = PBXFileReference;
+			path = CheckSubApp.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		F0583B78816F686B1BAE6983 = {
+			isa = PBXFileReference;
+			path = HomeViews.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		AEEE060B7D28601743A911AF = {
+			isa = PBXFileReference;
+			path = LedgerStore.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		2E4F7F05518445BD10E0E5E2 = {
+			isa = PBXFileReference;
+			path = PaymentManager.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		868A55B8CA15FEA6BCDACA2F = {
+			isa = PBXFileReference;
+			path = SubscriptionEditor.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		75B67ED380A1AD7B57495336 = {
+			isa = PBXFileReference;
+			path = TransferControls.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		4C1E34C67C709B79694D038E = {
+			isa = PBXFileReference;
+			path = Engine.m;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.objc;
+		};
+		48E597BF9FA2BE8232665BA9 = {
+			isa = PBXFileReference;
+			path = SVGRenderer.mm;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.objcpp;
+		};
+		E63DAAF8FB80647EC4494E1C = {
+			isa = PBXFileReference;
+			path = Engine.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		58C756CFD58A1C9F1D0C0D83 = {
+			isa = PBXFileReference;
+			path = SVGRenderer.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		DC2A53F348EB90049E50BDD0 = {
+			isa = PBXFileReference;
+			path = MacAutosave.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		F1376A688CF77A951C67D7FB = {
+			isa = PBXFileReference;
+			path = MacRatioDonut.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		69AB6DF4CB11128C2B5C84CB = {
+			isa = PBXFileReference;
+			path = MacFilterBar.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		94F9ECCF1659AF5F01A8B05F = {
+			isa = PBXFileReference;
+			path = MacHome.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		5B1D7C3A9E2F4A60B8C1D0E7 = {
+			isa = PBXFileReference;
+			path = MacActionButtons.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		917E11FF88FCBA73E09377C3 = {
+			isa = PBXFileReference;
+			path = MacLedgerFilter.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		A11861407197A0D28F0E7464 = {
+			isa = PBXFileReference;
+			path = Info.plist;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.xml;
+		};
+		34C6949EE6B648A55D0B1D57 = {
+			isa = PBXFileReference;
+			path = CheckSub.entitlements;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.entitlements;
+		};
+		FB4912417DCB7BF4D86E6490 = {
+			isa = PBXFileReference;
+			path = CheckSub-Local.entitlements;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.entitlements;
+		};
+		ED746A39C8B16775517779F5 = {
+			isa = PBXFileReference;
+			path = BundlePython.sh;
+			sourceTree = "<group>";
+			lastKnownFileType = text.script.sh;
+		};
+		431B3E9C08671932892D0EC4 = {
+			isa = PBXFileReference;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+			lastKnownFileType = folder.assetcatalog;
+		};
+		6DE35000398F7A2DC81D6E33 = {
+			isa = PBXFileReference;
+			path = Info.plist;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.xml;
+		};
+		3A02A2406E3216E02347CCF2 = {
+			isa = PBXFileReference;
+			path = Widget.entitlements;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.entitlements;
+		};
+		83F4E2EDA176D29205FC66D4 = {
+			isa = PBXFileReference;
+			path = Widget-Local.entitlements;
+			sourceTree = "<group>";
+			lastKnownFileType = text.plist.entitlements;
+		};
+		CBE8DE0AC6C1BD91417EA70C = {
+			isa = PBXFileReference;
+			path = Upcoming.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		BF32A5A269284C13293B99B4 = {
+			isa = PBXFileReference;
+			path = UpcomingWidget.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		80934D2CC6B63763FD1AA2AE = {
+			isa = PBXFileReference;
+			path = LICENSE;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		8B6BCFD9ECB55869D88BFBC3 = {
+			isa = PBXFileReference;
+			path = include/lunasvg.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		E588A3856EFFFC32842D3CC1 = {
+			isa = PBXFileReference;
+			path = plutovg/LICENSE;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		786D2EA3B5B2B91E62430AE4 = {
+			isa = PBXFileReference;
+			path = plutovg/include/plutovg.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		4CD1679028ACA8CFC4022B4D = {
+			isa = PBXFileReference;
+			path = plutovg/source/FTL.TXT;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		AB17E0C1D7062A5FB56B2D82 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-blend.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		36C0F1743D8967FC09C8B553 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-canvas.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		9B390A161729CBF3506D8E6F = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-font.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		5CB8B44BFA3246E3E3F0912C = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-math.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		BDBFCAE52C91B9C2A42C5AB9 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-math.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		809B44F24A6A9AD72C489583 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-raster.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		769D33C710A7CE9F310F9EB7 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-raster.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		F8D0BAB6BB1CD34D88FE3CF5 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-stroker.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		404A12E5CE91B61464943CD8 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-stroker.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		203393F27638D8F4EDB02572 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-ft-types.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		CA91FBCAC746A6D1C453E5A6 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-matrix.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		03A63F476B83E76779FD2AB6 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-paint.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		6A4F103311E3188B77934BDC = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-path.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		7FD4F351634817B7DB27C73E = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-private.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		13ABF7DE650B098C61A84059 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-rasterize.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		56FB0A2F0C540D2222ED048C = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-stb-image-write.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		922CA6E7B17FEFADDAFE14EA = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-stb-image.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		AE99FA9FD0C3DE1F40563F9A = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-stb-truetype.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		118D901CCF222046BAF284F5 = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-surface.c;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.c;
+		};
+		32DB3A3E664D4D0DF76239DE = {
+			isa = PBXFileReference;
+			path = plutovg/source/plutovg-utils.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		B68C20EED0A08A2DEF95C6BE = {
+			isa = PBXFileReference;
+			path = source/graphics.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		F914BE72CD4947B4768775CB = {
+			isa = PBXFileReference;
+			path = source/graphics.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		A58ACA2BE4E7B793CBADCC92 = {
+			isa = PBXFileReference;
+			path = source/lunasvg.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		6FB94E380449C0CC31F695D9 = {
+			isa = PBXFileReference;
+			path = source/svgelement.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		2A0114F778C0E4063783D309 = {
+			isa = PBXFileReference;
+			path = source/svgelement.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		86AE9266042C47461785931A = {
+			isa = PBXFileReference;
+			path = source/svggeometryelement.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		97B9D279113D2240E29ACB5F = {
+			isa = PBXFileReference;
+			path = source/svggeometryelement.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		660D75F59244A03C48944446 = {
+			isa = PBXFileReference;
+			path = source/svglayoutstate.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		DB72175BB141A1A28BA39F75 = {
+			isa = PBXFileReference;
+			path = source/svglayoutstate.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		3C4760BDE8AF8EC471649270 = {
+			isa = PBXFileReference;
+			path = source/svgpaintelement.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		D473F42A70664E7E81254C6B = {
+			isa = PBXFileReference;
+			path = source/svgpaintelement.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		868461C92487D3855814DBF3 = {
+			isa = PBXFileReference;
+			path = source/svgparser.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		C3AB2FD88BCA115948EDEA19 = {
+			isa = PBXFileReference;
+			path = source/svgparserutils.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		3585E5BC25A1A0701F7E9447 = {
+			isa = PBXFileReference;
+			path = source/svgproperty.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		D3FED44FB0B5E0214838885B = {
+			isa = PBXFileReference;
+			path = source/svgproperty.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		62CB4CA82954FDB07CA12954 = {
+			isa = PBXFileReference;
+			path = source/svgrenderstate.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		C62CF2D1EE792803C9201ADC = {
+			isa = PBXFileReference;
+			path = source/svgrenderstate.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		07B5D48E8B3EB90596D3B2DA = {
+			isa = PBXFileReference;
+			path = source/svgtextelement.cpp;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.cpp.cpp;
+		};
+		F94B016D97E72E1FAD6F4F5C = {
+			isa = PBXFileReference;
+			path = source/svgtextelement.h;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.c.h;
+		};
+		B0E3298505074983624B9CCA = {
+			isa = PBXFileReference;
+			path = App;
+			sourceTree = "<group>";
+			lastKnownFileType = folder;
+		};
+		EB2EEB4ED821890F9B77F3CB = {
+			isa = PBXFileReference;
+			path = lib/libpython3.13.dylib;
+			sourceTree = "<group>";
+			lastKnownFileType = compiled.mach-o.dylib;
+		};
+		C5810C1B9306D16831EB355A = {
+			isa = PBXFileReference;
+			path = LICENSE.txt;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		DEEA87865702622313D21045 = {
+			isa = PBXFileReference;
+			path = VERSIONS.txt;
+			sourceTree = "<group>";
+			lastKnownFileType = text;
+		};
+		1EF53C3353E75C5EBC186F4C = {
+			isa = PBXFileReference;
+			path = MacRegressionTests.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		C225256EE02A1405AE7203DF = {
+			isa = PBXFileReference;
+			path = WidgetRules.swift;
+			sourceTree = "<group>";
+			lastKnownFileType = sourcecode.swift;
+		};
+		3F0032365E353B53F5AD2BA7 = {
+			isa = PBXFileReference;
+			path = test_transfer.py;
+			sourceTree = "<group>";
+			lastKnownFileType = text.script.python;
+		};
+		9EDA55906A5635A4827784C9 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = CheckSub.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B32A59D14115D3FC306D15F9 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.app-extension;
+			includeInIndex = 0;
+			path = CheckSubMacWidget.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		191C8223527A7CACA603852D = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = CheckSubMacUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		6177B2F63D293A14A3EA1371 = {
+			isa = PBXGroup;
+			children = (6DE35000398F7A2DC81D6E33, 3A02A2406E3216E02347CCF2, 83F4E2EDA176D29205FC66D4);
+			sourceTree = "<group>";
+			path = Widget;
+		};
+		FAA7225A1A13F26B95ED18EC = {
+			isa = PBXGroup;
+			children = (DC2A53F348EB90049E50BDD0, 69AB6DF4CB11128C2B5C84CB, F1376A688CF77A951C67D7FB, 94F9ECCF1659AF5F01A8B05F, 5B1D7C3A9E2F4A60B8C1D0E7, 917E11FF88FCBA73E09377C3, A11861407197A0D28F0E7464, 34C6949EE6B648A55D0B1D57, FB4912417DCB7BF4D86E6490, ED746A39C8B16775517779F5, 431B3E9C08671932892D0EC4, 6177B2F63D293A14A3EA1371);
+			sourceTree = "<group>";
+			path = Mac;
+		};
+		B059FAFB7DC1B757C3A90043 = {
+			isa = PBXGroup;
+			children = (CCB4AED218544B44D27A5491, 589EEA59A87CB22CDD75BE45, 8A8A42224514ADB8E0744709, F0583B78816F686B1BAE6983, AEEE060B7D28601743A911AF, 2E4F7F05518445BD10E0E5E2, 868A55B8CA15FEA6BCDACA2F, 75B67ED380A1AD7B57495336, 4C1E34C67C709B79694D038E, 48E597BF9FA2BE8232665BA9, E63DAAF8FB80647EC4494E1C, 58C756CFD58A1C9F1D0C0D83);
+			sourceTree = "<group>";
+			path = Native;
+		};
+		8BAAA911DEB4F70DAFF720F1 = {
+			isa = PBXGroup;
+			children = (CBE8DE0AC6C1BD91417EA70C);
+			sourceTree = "<group>";
+			path = Shared;
+		};
+		7B06E82A967DC2817CCD17D9 = {
+			isa = PBXGroup;
+			children = (BF32A5A269284C13293B99B4);
+			sourceTree = "<group>";
+			path = Widget;
+		};
+		22EFCFA653F388E009C28F87 = {
+			isa = PBXGroup;
+			children = (80934D2CC6B63763FD1AA2AE, 8B6BCFD9ECB55869D88BFBC3, E588A3856EFFFC32842D3CC1, 786D2EA3B5B2B91E62430AE4, 4CD1679028ACA8CFC4022B4D, AB17E0C1D7062A5FB56B2D82, 36C0F1743D8967FC09C8B553, 9B390A161729CBF3506D8E6F, 5CB8B44BFA3246E3E3F0912C, BDBFCAE52C91B9C2A42C5AB9, 809B44F24A6A9AD72C489583, 769D33C710A7CE9F310F9EB7, F8D0BAB6BB1CD34D88FE3CF5, 404A12E5CE91B61464943CD8, 203393F27638D8F4EDB02572, CA91FBCAC746A6D1C453E5A6, 03A63F476B83E76779FD2AB6, 6A4F103311E3188B77934BDC, 7FD4F351634817B7DB27C73E, 13ABF7DE650B098C61A84059, 56FB0A2F0C540D2222ED048C, 922CA6E7B17FEFADDAFE14EA, AE99FA9FD0C3DE1F40563F9A, 118D901CCF222046BAF284F5, 32DB3A3E664D4D0DF76239DE, B68C20EED0A08A2DEF95C6BE, F914BE72CD4947B4768775CB, A58ACA2BE4E7B793CBADCC92, 6FB94E380449C0CC31F695D9, 2A0114F778C0E4063783D309, 86AE9266042C47461785931A, 97B9D279113D2240E29ACB5F, 660D75F59244A03C48944446, DB72175BB141A1A28BA39F75, 3C4760BDE8AF8EC471649270, D473F42A70664E7E81254C6B, 868461C92487D3855814DBF3, C3AB2FD88BCA115948EDEA19, 3585E5BC25A1A0701F7E9447, D3FED44FB0B5E0214838885B, 62CB4CA82954FDB07CA12954, C62CF2D1EE792803C9201ADC, 07B5D48E8B3EB90596D3B2DA, F94B016D97E72E1FAD6F4F5C);
+			sourceTree = "<group>";
+			path = Vendor/LunaSVG;
+		};
+		3F09567DAC421831AD13EA71 = {
+			isa = PBXGroup;
+			children = (EB2EEB4ED821890F9B77F3CB, C5810C1B9306D16831EB355A, DEEA87865702622313D21045);
+			sourceTree = "<group>";
+			path = Runtime/macOS;
+			name = "Runtime (macOS)";
+		};
+		2E8B38211AAD122F417DCEFB = {
+			isa = PBXGroup;
+			children = (1EF53C3353E75C5EBC186F4C);
+			sourceTree = "<group>";
+			path = MacUITests;
+		};
+		B9F47A1A6E3ADFF1B347D34F = {
+			isa = PBXGroup;
+			children = (9566D2F46875444099C90B9C, C225256EE02A1405AE7203DF, 3F0032365E353B53F5AD2BA7);
+			sourceTree = "<group>";
+			path = Tests;
+		};
+		751B9A255D8C5BA4540B65F7 = {
+			isa = PBXFileReference;
+			path = README.md;
+			sourceTree = "<group>";
+			lastKnownFileType = net.daringfireball.markdown;
+		};
+		8A4503836A904633B41DEBF1 = {
+			isa = PBXGroup;
+			children = (996385F0A5A6403EAD7C44EE, 9EDA55906A5635A4827784C9, B32A59D14115D3FC306D15F9, 191C8223527A7CACA603852D);
+			sourceTree = "<group>";
+			name = Products;
+		};
+		45FC07C6BE482AB3E1FB4583 = {
+			isa = PBXGroup;
+			children = (FAA7225A1A13F26B95ED18EC, B059FAFB7DC1B757C3A90043, 8BAAA911DEB4F70DAFF720F1, 7B06E82A967DC2817CCD17D9, 22EFCFA653F388E009C28F87, B0E3298505074983624B9CCA, 3F09567DAC421831AD13EA71, 2E8B38211AAD122F417DCEFB, B9F47A1A6E3ADFF1B347D34F, 751B9A255D8C5BA4540B65F7, 8A4503836A904633B41DEBF1);
+			sourceTree = "<group>";
+		};
+		62436E9401F143B7DC3102FA = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ARCHS = arm64;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = -;
+				DEVELOPMENT_TEAM = "";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				CHECKSUB_APP_GROUP = group.app.checksub.ledger;
+				CHECKSUB_MAC_ENTITLEMENTS_SUFFIX = -Local;
+				CHECKSUB_MAC_APP_GROUP = "";
+				CHECKSUB_MAC_WIDGET_DOWNLOADS_FOLDER = "CheckSub Widget";
+				CHECKSUB_BUNDLE_BASE = app.checksub.ledger;
+				ONLY_ACTIVE_ARCH = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "DEBUG=1");
+			};
+		};
+		811688461F59C6F06C1755C4 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ARCHS = arm64;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = -;
+				DEVELOPMENT_TEAM = "";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				CHECKSUB_APP_GROUP = group.app.checksub.ledger;
+				CHECKSUB_MAC_ENTITLEMENTS_SUFFIX = -Local;
+				CHECKSUB_MAC_APP_GROUP = "";
+				CHECKSUB_MAC_WIDGET_DOWNLOADS_FOLDER = "CheckSub Widget";
+				CHECKSUB_BUNDLE_BASE = app.checksub.ledger;
+				ONLY_ACTIVE_ARCH = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf-with-dsym;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)");
+			};
+		};
+		BD9D50BC4A62C4ED366BA3C8 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (62436E9401F143B7DC3102FA, 811688461F59C6F06C1755C4);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9BD25917DAF5B1870B3E0F95 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubMacWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).upcoming";
+				INFOPLIST_FILE = Mac/Widget/Info.plist;
+				ENABLE_APP_SANDBOX = YES;
+				CODE_SIGN_ENTITLEMENTS = "Mac/Widget/Widget$(CHECKSUB_MAC_ENTITLEMENTS_SUFFIX).entitlements";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks");
+			};
+		};
+		B6D694059AA048CA94D4C03D = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubMacWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).upcoming";
+				INFOPLIST_FILE = Mac/Widget/Info.plist;
+				ENABLE_APP_SANDBOX = YES;
+				CODE_SIGN_ENTITLEMENTS = "Mac/Widget/Widget$(CHECKSUB_MAC_ENTITLEMENTS_SUFFIX).entitlements";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks");
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+			};
+		};
+		B868AF472737C40336D2D3FB = {
+			isa = XCConfigurationList;
+			buildConfigurations = (9BD25917DAF5B1870B3E0F95, B6D694059AA048CA94D4C03D);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		27A5668E376CFBB6C82F5559 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = CheckSub;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE)";
+				INFOPLIST_FILE = Mac/Info.plist;
+				ENABLE_APP_SANDBOX = YES;
+				CODE_SIGN_ENTITLEMENTS = "Mac/CheckSub$(CHECKSUB_MAC_ENTITLEMENTS_SUFFIX).entitlements";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				SWIFT_OBJC_BRIDGING_HEADER = Native/Engine.h;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "LUNASVG_BUILD_STATIC=1", "PLUTOVG_BUILD_STATIC=1", "LUNASVG_DISABLE_LOAD_SYSTEM_FONTS=1");
+				HEADER_SEARCH_PATHS = ("$(inherited)", "\"$(PROJECT_DIR)/Vendor/LunaSVG/include\"", "\"$(PROJECT_DIR)/Vendor/LunaSVG/plutovg/include\"", "\"$(PROJECT_DIR)/Runtime/macOS/include/python3.13\"");
+				LIBRARY_SEARCH_PATHS = ("$(inherited)", "\"$(PROJECT_DIR)/Runtime/macOS/lib\"");
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+			};
+		};
+		2C903C1AC0CC8E56F61B02A2 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = CheckSub;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE)";
+				INFOPLIST_FILE = Mac/Info.plist;
+				ENABLE_APP_SANDBOX = YES;
+				CODE_SIGN_ENTITLEMENTS = "Mac/CheckSub$(CHECKSUB_MAC_ENTITLEMENTS_SUFFIX).entitlements";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				SWIFT_OBJC_BRIDGING_HEADER = Native/Engine.h;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "LUNASVG_BUILD_STATIC=1", "PLUTOVG_BUILD_STATIC=1", "LUNASVG_DISABLE_LOAD_SYSTEM_FONTS=1");
+				HEADER_SEARCH_PATHS = ("$(inherited)", "\"$(PROJECT_DIR)/Vendor/LunaSVG/include\"", "\"$(PROJECT_DIR)/Vendor/LunaSVG/plutovg/include\"", "\"$(PROJECT_DIR)/Runtime/macOS/include/python3.13\"");
+				LIBRARY_SEARCH_PATHS = ("$(inherited)", "\"$(PROJECT_DIR)/Runtime/macOS/lib\"");
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+			};
+		};
+		5EC3E6797AD6D099CD046950 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (27A5668E376CFBB6C82F5559, 2C903C1AC0CC8E56F61B02A2);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CE175B80290316F37DE3F06E = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubMacUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).uitests";
+				TEST_TARGET_NAME = CheckSubMac;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks");
+			};
+		};
+		66C8F468A485FB21D3E0C88F = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = CheckSubMacUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKSUB_BUNDLE_BASE).uitests";
+				TEST_TARGET_NAME = CheckSubMac;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks");
+			};
+		};
+		E321DA808639C10868FA9462 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CE175B80290316F37DE3F06E, 66C8F468A485FB21D3E0C88F);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		562755FFFC2E3A7024A78877 = {
+			isa = PBXBuildFile;
+			fileRef = BF32A5A269284C13293B99B4;
+		};
+		33202977FA648BD847035058 = {
+			isa = PBXBuildFile;
+			fileRef = CBE8DE0AC6C1BD91417EA70C;
+		};
+		E8E615D59D2DADBF3AB8AD2F = {
+			isa = PBXSourcesBuildPhase;
+			files = (562755FFFC2E3A7024A78877, 33202977FA648BD847035058);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F8FDC78EA09A548A2FA94B3 = {
+			isa = PBXFrameworksBuildPhase;
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A538D68078A29BB076601DB5 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B868AF472737C40336D2D3FB;
+			buildPhases = (E8E615D59D2DADBF3AB8AD2F, 6F8FDC78EA09A548A2FA94B3);
+			buildRules = ();
+			dependencies = ();
+			name = CheckSubMacWidget;
+			productName = CheckSubMacWidget;
+			productReference = B32A59D14115D3FC306D15F9;
+			productType = com.apple.product-type.app-extension;
+		};
+		DDB6470EE0A5100E8001CD55 = {
+			isa = PBXBuildFile;
+			fileRef = CCB4AED218544B44D27A5491;
+		};
+		3F2B4A8BC135C987B92C5DA5 = {
+			isa = PBXBuildFile;
+			fileRef = 589EEA59A87CB22CDD75BE45;
+		};
+		261D1982E64463C76FBCC8FC = {
+			isa = PBXBuildFile;
+			fileRef = 8A8A42224514ADB8E0744709;
+		};
+		687EF18470DB5D2A09A8836B = {
+			isa = PBXBuildFile;
+			fileRef = F0583B78816F686B1BAE6983;
+		};
+		CD884B55888C7F7CD31A60E7 = {
+			isa = PBXBuildFile;
+			fileRef = AEEE060B7D28601743A911AF;
+		};
+		C8D9D794D73F92DF33738581 = {
+			isa = PBXBuildFile;
+			fileRef = 2E4F7F05518445BD10E0E5E2;
+		};
+		E2F0BC79D2C83FC1E9493D1F = {
+			isa = PBXBuildFile;
+			fileRef = 868A55B8CA15FEA6BCDACA2F;
+		};
+		F2D7DC2EEF0B2686E94D6BF3 = {
+			isa = PBXBuildFile;
+			fileRef = 75B67ED380A1AD7B57495336;
+		};
+		E005AE56BBE71E6890BCE059 = {
+			isa = PBXBuildFile;
+			fileRef = 4C1E34C67C709B79694D038E;
+		};
+		327ECE049F0747E09720962E = {
+			isa = PBXBuildFile;
+			fileRef = 48E597BF9FA2BE8232665BA9;
+		};
+		347C1CA1A267617257149668 = {
+			isa = PBXBuildFile;
+			fileRef = DC2A53F348EB90049E50BDD0;
+		};
+		7D960E4DC462355C9E5ECA52 = {
+			isa = PBXBuildFile;
+			fileRef = F1376A688CF77A951C67D7FB;
+		};
+		DF2D14BA2AE9DAC45E66EECE = {
+			isa = PBXBuildFile;
+			fileRef = 69AB6DF4CB11128C2B5C84CB;
+		};
+		DAE7FA98011238619166C81E = {
+			isa = PBXBuildFile;
+			fileRef = 94F9ECCF1659AF5F01A8B05F;
+		};
+		2C8E4F1A7B3D9065A1E2F4C8 = {
+			isa = PBXBuildFile;
+			fileRef = 5B1D7C3A9E2F4A60B8C1D0E7;
+		};
+		6E22A16184B1A49A0E405AC0 = {
+			isa = PBXBuildFile;
+			fileRef = 917E11FF88FCBA73E09377C3;
+		};
+		A6C234390A42DBBC53F0E331 = {
+			isa = PBXBuildFile;
+			fileRef = CBE8DE0AC6C1BD91417EA70C;
+		};
+		417E81DB4BB70A045911E674 = {
+			isa = PBXBuildFile;
+			fileRef = AB17E0C1D7062A5FB56B2D82;
+		};
+		6EDB482014D89700D41BA33E = {
+			isa = PBXBuildFile;
+			fileRef = 36C0F1743D8967FC09C8B553;
+		};
+		C2669DA76EE23BD29D5D2995 = {
+			isa = PBXBuildFile;
+			fileRef = 9B390A161729CBF3506D8E6F;
+		};
+		BA3BA415F44C92642FE341CC = {
+			isa = PBXBuildFile;
+			fileRef = 5CB8B44BFA3246E3E3F0912C;
+		};
+		8A0EB20EF204239610AEAF47 = {
+			isa = PBXBuildFile;
+			fileRef = 809B44F24A6A9AD72C489583;
+		};
+		C6F6316E06743664302B650E = {
+			isa = PBXBuildFile;
+			fileRef = F8D0BAB6BB1CD34D88FE3CF5;
+		};
+		9B26F8DFA41E4EC70806F3D1 = {
+			isa = PBXBuildFile;
+			fileRef = CA91FBCAC746A6D1C453E5A6;
+		};
+		1FAA1EA94003E09F45EBB481 = {
+			isa = PBXBuildFile;
+			fileRef = 03A63F476B83E76779FD2AB6;
+		};
+		1F7847417D7C7E66F77FE23E = {
+			isa = PBXBuildFile;
+			fileRef = 6A4F103311E3188B77934BDC;
+		};
+		39E99FF7CA67CCBB907C49D7 = {
+			isa = PBXBuildFile;
+			fileRef = 13ABF7DE650B098C61A84059;
+		};
+		6A5BEF6E499FAB99F63A932A = {
+			isa = PBXBuildFile;
+			fileRef = 118D901CCF222046BAF284F5;
+		};
+		3EB1E17FB12AD96E377A43F2 = {
+			isa = PBXBuildFile;
+			fileRef = B68C20EED0A08A2DEF95C6BE;
+		};
+		697B87617A259C97885179C8 = {
+			isa = PBXBuildFile;
+			fileRef = A58ACA2BE4E7B793CBADCC92;
+		};
+		F996242CEAFFD81CC233DB10 = {
+			isa = PBXBuildFile;
+			fileRef = 6FB94E380449C0CC31F695D9;
+		};
+		3BD0818C4F4C5E321244E3E8 = {
+			isa = PBXBuildFile;
+			fileRef = 86AE9266042C47461785931A;
+		};
+		D4CE6CFB915F15226A699ED9 = {
+			isa = PBXBuildFile;
+			fileRef = 660D75F59244A03C48944446;
+		};
+		83988C2169FA847A8C89553E = {
+			isa = PBXBuildFile;
+			fileRef = 3C4760BDE8AF8EC471649270;
+		};
+		BF959F2D519AB7955BB684F9 = {
+			isa = PBXBuildFile;
+			fileRef = 868461C92487D3855814DBF3;
+		};
+		63330113AF987F8882DB6DB9 = {
+			isa = PBXBuildFile;
+			fileRef = 3585E5BC25A1A0701F7E9447;
+		};
+		C48A81C1D895E4384BEE4C3E = {
+			isa = PBXBuildFile;
+			fileRef = 62CB4CA82954FDB07CA12954;
+		};
+		9709F25506C9408971FD2CD9 = {
+			isa = PBXBuildFile;
+			fileRef = 07B5D48E8B3EB90596D3B2DA;
+		};
+		7BB94EC9150958031C3D19A5 = {
+			isa = PBXSourcesBuildPhase;
+			files = (DDB6470EE0A5100E8001CD55, 3F2B4A8BC135C987B92C5DA5, 261D1982E64463C76FBCC8FC, 687EF18470DB5D2A09A8836B, CD884B55888C7F7CD31A60E7, C8D9D794D73F92DF33738581, E2F0BC79D2C83FC1E9493D1F, F2D7DC2EEF0B2686E94D6BF3, E005AE56BBE71E6890BCE059, 327ECE049F0747E09720962E, 347C1CA1A267617257149668, DF2D14BA2AE9DAC45E66EECE, 7D960E4DC462355C9E5ECA52, DAE7FA98011238619166C81E, 2C8E4F1A7B3D9065A1E2F4C8, 6E22A16184B1A49A0E405AC0, A6C234390A42DBBC53F0E331, 417E81DB4BB70A045911E674, 6EDB482014D89700D41BA33E, C2669DA76EE23BD29D5D2995, BA3BA415F44C92642FE341CC, 8A0EB20EF204239610AEAF47, C6F6316E06743664302B650E, 9B26F8DFA41E4EC70806F3D1, 1FAA1EA94003E09F45EBB481, 1F7847417D7C7E66F77FE23E, 39E99FF7CA67CCBB907C49D7, 6A5BEF6E499FAB99F63A932A, 3EB1E17FB12AD96E377A43F2, 697B87617A259C97885179C8, F996242CEAFFD81CC233DB10, 3BD0818C4F4C5E321244E3E8, D4CE6CFB915F15226A699ED9, 83988C2169FA847A8C89553E, BF959F2D519AB7955BB684F9, 63330113AF987F8882DB6DB9, C48A81C1D895E4384BEE4C3E, 9709F25506C9408971FD2CD9);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		888934B15C50433FAC359D43 = {
+			isa = PBXBuildFile;
+			fileRef = EB2EEB4ED821890F9B77F3CB;
+		};
+		F59ED59F5CBF5C79620607BE = {
+			isa = PBXFrameworksBuildPhase;
+			files = (888934B15C50433FAC359D43);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A09E95661EC2CD03629F402 = {
+			isa = PBXBuildFile;
+			fileRef = B0E3298505074983624B9CCA;
+		};
+		18F51C50FAD3FEB77A175945 = {
+			isa = PBXBuildFile;
+			fileRef = 431B3E9C08671932892D0EC4;
+		};
+		417F97A6864E520A86239E3A = {
+			isa = PBXResourcesBuildPhase;
+			files = (0A09E95661EC2CD03629F402, 18F51C50FAD3FEB77A175945);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		36BB561F51B58C8B9CF5F53E = {
+			isa = PBXShellScriptBuildPhase;
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			alwaysOutOfDate = 1;
+			name = "Bundle Python runtime";
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$PROJECT_DIR/Mac/BundlePython.sh\"";
+			inputPaths = ();
+			outputPaths = ();
+		};
+		16AEBB8473EFAAFBBC7316F3 = {
+			isa = PBXBuildFile;
+			fileRef = EB2EEB4ED821890F9B77F3CB;
+			settings = {
+				ATTRIBUTES = (CodeSignOnCopy);
+			};
+		};
+		0D9C9093DA6A68A23CAAB7B2 = {
+			isa = PBXCopyFilesBuildPhase;
+			files = (16AEBB8473EFAAFBBC7316F3);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			name = "Embed Frameworks";
+		};
+		C40946F09BE6A32E418C7557 = {
+			isa = PBXBuildFile;
+			fileRef = B32A59D14115D3FC306D15F9;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy);
+			};
+		};
+		31A8980B9D5BF0564A911BE4 = {
+			isa = PBXCopyFilesBuildPhase;
+			files = (C40946F09BE6A32E418C7557);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed App Extensions";
+		};
+		7A1FC983F983634D0D3DC7A5 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A0866C6133CC5B4768201C7C;
+			proxyType = 1;
+			remoteGlobalIDString = A538D68078A29BB076601DB5;
+			remoteInfo = CheckSubMacWidget;
+		};
+		1DF50D407B231931CEE09BE2 = {
+			isa = PBXTargetDependency;
+			target = A538D68078A29BB076601DB5;
+			targetProxy = 7A1FC983F983634D0D3DC7A5;
+		};
+		E5BA5A02976F613964BA677D = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5EC3E6797AD6D099CD046950;
+			buildPhases = (7BB94EC9150958031C3D19A5, F59ED59F5CBF5C79620607BE, 417F97A6864E520A86239E3A, 36BB561F51B58C8B9CF5F53E, 0D9C9093DA6A68A23CAAB7B2, 31A8980B9D5BF0564A911BE4);
+			buildRules = ();
+			dependencies = (1DF50D407B231931CEE09BE2);
+			name = CheckSubMac;
+			productName = CheckSubMac;
+			productReference = 9EDA55906A5635A4827784C9;
+			productType = com.apple.product-type.application;
+		};
+		C49BCC269C675FE5BDD891ED = {
+			isa = PBXBuildFile;
+			fileRef = 1EF53C3353E75C5EBC186F4C;
+		};
+		77D9E49CC788130BEFF13023 = {
+			isa = PBXSourcesBuildPhase;
+			files = (C49BCC269C675FE5BDD891ED);
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C8DD335FF64141F691FF7DF2 = {
+			isa = PBXFrameworksBuildPhase;
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BF07DCABCBB81669BC21573A = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A0866C6133CC5B4768201C7C;
+			proxyType = 1;
+			remoteGlobalIDString = E5BA5A02976F613964BA677D;
+			remoteInfo = CheckSubMac;
+		};
+		2B9632C7B265FBD646D6CBA8 = {
+			isa = PBXTargetDependency;
+			target = E5BA5A02976F613964BA677D;
+			targetProxy = BF07DCABCBB81669BC21573A;
+		};
+		E88F03D0519F8F9996206C5A = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E321DA808639C10868FA9462;
+			buildPhases = (77D9E49CC788130BEFF13023, C8DD335FF64141F691FF7DF2);
+			buildRules = ();
+			dependencies = (2B9632C7B265FBD646D6CBA8);
+			name = CheckSubMacUITests;
+			productName = CheckSubMacUITests;
+			productReference = 191C8223527A7CACA603852D;
+			productType = com.apple.product-type.bundle.ui-testing;
+		};
+		A0866C6133CC5B4768201C7C = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					E5BA5A02976F613964BA677D = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A538D68078A29BB076601DB5 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					E88F03D0519F8F9996206C5A = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = E5BA5A02976F613964BA677D;
+					};
+				};
+			};
+			buildConfigurationList = BD9D50BC4A62C4ED366BA3C8;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			knownRegions = (zh_CN, Base);
+			mainGroup = 45FC07C6BE482AB3E1FB4583;
+			productRefGroup = 8A4503836A904633B41DEBF1;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (96E160A2CD6F405AAE2ED70B, E5BA5A02976F613964BA677D, A538D68078A29BB076601DB5, E88F03D0519F8F9996206C5A);
+		};
+	};
+	rootObject = A0866C6133CC5B4768201C7C;
+}
