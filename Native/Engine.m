@@ -16,8 +16,10 @@ static PyObject *getQuote(PyObject *module, PyObject *argument) {
     }
     __block NSData *received = nil;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-    request.timeoutInterval = 6;
+    // SQLite provides the offline cache. A quote check should reach the provider.
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+                                                          cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                      timeoutInterval:6];
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (!error && [(NSHTTPURLResponse *)response statusCode] == 200 && data.length <= 65536) received = data;

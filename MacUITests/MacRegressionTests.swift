@@ -64,6 +64,28 @@ final class MacRegressionTests: XCTestCase {
         if indicator.exists { XCTAssertTrue(indicator.waitForNonExistence(timeout: 8)) }
     }
 
+    func testManualRateRefreshShowsAnOutcomeAndAllowsRetry() {
+        let app = launch(theme: "dark")
+        let button = app.buttons["overview.fx.refresh"].firstMatch
+        let result = app.staticTexts["overview.fx.result"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 45))
+
+        for _ in 0..<2 {
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 45), .completed)
+            XCTAssertTrue(button.isHittable)
+            button.click()
+            XCTAssertTrue(result.waitForExistence(timeout: 45))
+            let message = (result.value as? String) ?? result.label
+            XCTAssertTrue(message.contains("已核对") || message.contains("刷新未完成"), message)
+            XCTAssertTrue(button.isEnabled)
+            let receipt = XCTAttachment(string: message)
+            receipt.name = "手动刷新结果"
+            receipt.lifetime = .keepAlways
+            add(receipt)
+        }
+    }
+
     func testThemeSwitchAcrossBothToolbars() {
         let app = launch(theme: "light")
         let theme = app.buttons["toolbar.theme"].firstMatch

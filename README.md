@@ -2,9 +2,9 @@
 
 CheckSub 是一款原生 macOS 订阅账本。选一个月份，就能看到哪些服务将要扣款、每笔使用哪种付款方式，以及按同一币种换算后的总额。账本保存在本机，应用内置 Python 与 SQLite。
 
-**版本 1.0.0 · Apple Silicon · macOS 26 或更高版本**
+**版本 1.0.1 · Apple Silicon · macOS 26 或更高版本**
 
-[在线互动账本](https://akariyuechan.github.io/CheckSub/) · [下载拖拽安装 DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.dmg) · [下载 ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/CheckSub-1.0.0-macOS-arm64.zip) · [修改日志](CHANGELOG.md)
+[在线互动账本](https://akariyuechan.github.io/CheckSub/) · [下载拖拽安装 DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.1/CheckSub-1.0.1-macOS-arm64.dmg) · [下载 ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.1/CheckSub-1.0.1-macOS-arm64.zip) · [修改日志](CHANGELOG.md)
 
 网页从 2027 年 2 月的六项示例订阅开始。试着把 Notion Plus 的季度金额从 90 元改为 100 元，再回到纵览，当月合计会从 208 元变为 218 元。修改保存在当前浏览器，可在「账本设置」中重置。图标搜索和 SQL 备份都能离线使用，汇率采用内置快照，桌面小组件在网页中预览。
 
@@ -34,7 +34,7 @@ CheckSub 是一款原生 macOS 订阅账本。选一个月份，就能看到哪�
 
 打开 DMG，将左侧的 **CheckSub** 拖到右侧的 **Applications（应用程序）** 文件夹，推出安装镜像，再从「应用程序」打开。ZIP 中包含同一份应用。
 
-本版使用本机临时签名，尚未经过 Apple Developer ID 公证。下载文件的 SHA-256 可与 [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.0/SHA256SUMS) 核对。在仓库根目录执行以下命令可以同时验证两个发行包。
+本版使用本机临时签名，尚未经过 Apple Developer ID 公证。下载文件的 SHA-256 可与 [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.0.1/SHA256SUMS) 核对。在仓库根目录执行以下命令可以同时验证两个发行包。
 
 ```sh
 (cd dist && shasum -a 256 -c SHA256SUMS)

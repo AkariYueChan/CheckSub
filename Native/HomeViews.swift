@@ -408,6 +408,7 @@ struct OverviewScreen: View {
         .scrollPosition($scrollPosition)
         .onChange(of: store.demo) {
             selectedDay = nil
+            rateFeedback = nil
             scrollPosition.scrollTo(edge: .top)
         }
         .onChange(of: store.importGeneration) { selectedDay = nil }
@@ -422,6 +423,7 @@ struct OverviewScreen: View {
     @State private var saving = false
     @State private var savedFlash = false
     @State private var refreshingRates = false
+    @State private var rateFeedback: String?
 
     // MARK: Actions
     private func pick(_ month: String) {
@@ -452,15 +454,26 @@ struct OverviewScreen: View {
 
     private func refreshRates() {
         guard !refreshingRates else { return }
+        let previous = store.dashboard?.fx
+        rateFeedback = nil
         refreshingRates = true
         Task {
-            do { _ = try await store.mutate("POST", "/api/rates/refresh", [:]) }
-            catch {
-                // 两个汇率来源可能一个成功、一个失败：保留错误提示，并重载一次以展示已更新的报价。
-                await store.refresh()
-                store.issue = error.localizedDescription
+            defer { refreshingRates = false }
+            do {
+                _ = try await store.mutate("POST", "/api/rates/refresh", [:])
+                let time = Date.now.formatted(date: .omitted, time: .standard)
+                if let previous, let current = store.dashboard?.fx,
+                   previous.date != nil, previous.date == current.date, previous.source == current.source {
+                    rateFeedback = "\(time) 已核对，报价日期未变。"
+                } else {
+                    rateFeedback = "\(time) 已核对最新报价。"
+                }
             }
-            refreshingRates = false
+            catch {
+                // 一个来源仍可能成功，先将已写入的报价和换算金额显示出来。
+                await store.refresh()
+                rateFeedback = "刷新未完成。\(error.localizedDescription)"
+            }
         }
     }
 
@@ -1018,9 +1031,17 @@ struct OverviewScreen: View {
         let labels = ["current": "最新", "cached": "缓存", "missing": "缺失"]
         let status = labels[fx.status] ?? "缺失"
         let busy = refreshingRates || fx.refreshing == true
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { fxText(fx, status); Spacer(minLength: 4); fxAction(busy) }
-            VStack(alignment: .leading, spacing: 8) { fxText(fx, status); fxAction(busy) }
+        return VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { fxText(fx, status); Spacer(minLength: 4); fxAction(busy) }
+                VStack(alignment: .leading, spacing: 8) { fxText(fx, status); fxAction(busy) }
+            }
+            if let rateFeedback, !store.demo {
+                Text(rateFeedback)
+                    .font(.scaled(.caption, mac: 13)).foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("overview.fx.result")
+            }
         }
     }
 
@@ -1028,7 +1049,7 @@ struct OverviewScreen: View {
         let full = "汇率 " + (fx.source.isEmpty ? "来源未知" : fx.source) + (fx.date.map { " · " + Fmt.dayFull($0) } ?? "") + " · " + status
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text("汇率" + (fx.date.map { " · " + Fmt.dayFull($0) } ?? ""))
+                Text("报价日期" + (fx.date.map { " · " + Fmt.dayFull($0) } ?? ""))
                     .lineLimit(1)
                 Text(status).font(.scaled(.caption2, mac: 13, weight: .bold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -1058,6 +1079,7 @@ struct OverviewScreen: View {
             }
             .buttonStyle(.glass)
             .controlSize(Fmt.buttonSize)
+            .accessibilityIdentifier("overview.fx.refresh")
             .disabled(busy)
         }
     }
