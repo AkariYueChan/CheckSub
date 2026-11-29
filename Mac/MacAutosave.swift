@@ -73,7 +73,8 @@ final class MacAutosave: ObservableObject {
                     // A lost response after INSERT must replay the identical request before applying later edits.
                     let writing = id == nil ? firstCreate ?? latest : latest
                     guard var body = try JSONSerialization.jsonObject(with: writing) as? [String: Any] else {
-                        throw LocalIssue("Couldn’t read the form contents. Reopen this subscription and try again.")
+                        throw LocalIssue(L10n.text("Couldn’t read the form contents. Reopen this subscription and try again.",
+                                                   "无法读取表单内容，请重新打开此订阅。"))
                     }
                     let response: [String: Any]
                     if let id {
@@ -85,7 +86,7 @@ final class MacAutosave: ObservableObject {
                         response = try await store.mutate("POST", "/api/subscriptions", body)
                     }
                     guard let rowID = response["id"] as? Int, let revision = response["version"] as? Int else {
-                        throw LocalIssue("The save wasn’t confirmed. Try again.")
+                        throw LocalIssue(L10n.text("The save wasn’t confirmed. Try again.", "未收到写入确认，请重试。"))
                     }
                     id = rowID
                     version = revision

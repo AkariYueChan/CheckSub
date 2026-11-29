@@ -17,7 +17,13 @@ struct MacFilterBar<Search: View>: View {
 
     private static var otherYearTag: Int { -1 }
 
+    /// Read so the filter bar is rebuilt when the interface language changes.
+    @Environment(\.locale) private var locale
+
+    private func yearLabel(_ year: Int) -> String { L10n.text(String(year), "\(year) 年") }
+
     var body: some View {
+        let _ = locale
         VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 14) {
@@ -42,7 +48,7 @@ struct MacFilterBar<Search: View>: View {
         .font(.system(size: 14))
         .controlSize(.large)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Filter subscriptions")
+        .accessibilityLabel(L10n.text("Filter subscriptions", "筛选订阅"))
     }
 
     // MARK: 分类
@@ -58,21 +64,21 @@ struct MacFilterBar<Search: View>: View {
     }
 
     private var categoryPicker: some View {
-        MacMenuPicker(title: "Category", valueText: categoryText, selection: $filters.category) {
-            Text("All").tag(String?.none)
-            Text("Uncategorized").tag(String?.some(""))
+        MacMenuPicker(title: L10n.text("Category", "分类"), valueText: categoryText, selection: $filters.category) {
+            Text(L10n.text("All", "全部")).tag(String?.none)
+            Text(L10n.text("Uncategorized", "未分类")).tag(String?.some(""))
             Divider()
             ForEach(categories, id: \.self) { Text($0).tag(String?.some($0)) }
         }
         .frame(maxWidth: 300, alignment: .leading)
         .fixedSize()
-        .help("Filter by category. “Uncategorized” shows subscriptions without a category.")
+        .help(L10n.text("Filter by category. “Uncategorized” shows subscriptions without a category.", "按订阅分类筛选；「未分类」显示没有填写分类的订阅。"))
         .accessibilityIdentifier("filter.category")
     }
 
     private var categoryText: String {
-        guard let current = filters.category else { return "All" }
-        return current.isEmpty ? "Uncategorized" : current
+        guard let current = filters.category else { return L10n.text("All", "全部") }
+        return current.isEmpty ? L10n.text("Uncategorized", "未分类") : current
     }
 
     // MARK: 月份与年份
@@ -81,8 +87,8 @@ struct MacFilterBar<Search: View>: View {
     private var overviewYear: Int { Int(d.month.prefix(4)) ?? Calendar.current.component(.year, from: Date()) }
 
     private var monthPicker: some View {
-        MacMenuPicker(title: "Billing Month", valueText: filters.month.map { Fmt.monthName($0) } ?? "Any", selection: $filters.month) {
-            Text("Any").tag(Int?.none)
+        MacMenuPicker(title: L10n.text("Billing Month", "扣款月份"), valueText: filters.month.map { Fmt.monthName($0) } ?? L10n.text("Any", "不限"), selection: $filters.month) {
+            Text(L10n.text("Any", "不限")).tag(Int?.none)
             Divider()
             ForEach(1...12, id: \.self) { Text(Fmt.monthName($0)).tag(Int?.some($0)) }
         }
@@ -92,8 +98,10 @@ struct MacFilterBar<Search: View>: View {
     }
 
     private var monthHelp: String {
-        let year = filters.year.map(String.init) ?? "\(overviewYear), the year selected in Overview"
-        return "Shows subscriptions with a scheduled charge in the chosen month of \(year). One-time paid subscriptions match only on a payment date that counts toward the bill."
+        let year = L10n.text(filters.year.map(String.init) ?? "\(overviewYear), the year selected in Overview",
+                             filters.year.map { "\($0) 年" } ?? "纵览所选的 \(overviewYear) 年")
+        return L10n.text("Shows subscriptions with a scheduled charge in the chosen month of \(year). One-time paid subscriptions match only on a payment date that counts toward the bill.",
+                         "显示在\(year)该月有计划扣款的订阅。一次性付清的订阅只在计入账单的付款日匹配。")
     }
 
     /// 沿用 MacLedgerFilter.yearOptions 的顺序（由近及远的降序）；手动输入的年份也并入列表。
@@ -115,15 +123,16 @@ struct MacFilterBar<Search: View>: View {
     }
 
     private var yearPicker: some View {
-        MacMenuPicker(title: "Billing Year", valueText: filters.year.map(String.init) ?? "Any", selection: yearSelection) {
-            Text("Any").tag(Int?.none)
+        MacMenuPicker(title: L10n.text("Billing Year", "扣款年份"), valueText: filters.year.map { yearLabel($0) } ?? L10n.text("Any", "不限"), selection: yearSelection) {
+            Text(L10n.text("Any", "不限")).tag(Int?.none)
             Divider()
-            ForEach(yearChoices, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
+            ForEach(yearChoices, id: \.self) { Text(verbatim: yearLabel($0)).tag(Int?.some($0)) }
             Divider()
-            Text("Other Year…").tag(Int?.some(Self.otherYearTag))
+            Text(L10n.text("Other Year…", "其他年份…")).tag(Int?.some(Self.otherYearTag))
         }
         .fixedSize()
-        .help("Shows subscriptions with a scheduled charge on any day of that year. One-time paid subscriptions match only on a payment date that counts toward the bill. For open-ended subscriptions, use “Other Year…” to enter a more distant year.")
+        .help(L10n.text("Shows subscriptions with a scheduled charge on any day of that year. One-time paid subscriptions match only on a payment date that counts toward the bill. For open-ended subscriptions, use “Other Year…” to enter a more distant year.",
+                        "显示在该年任意一天有计划扣款的订阅；一次性付清的订阅只在计入账单的付款日匹配。长期无截止的订阅可用「其他年份…」输入更远的年份。"))
         .accessibilityIdentifier("filter.year")
         .popover(isPresented: $askingYear, arrowEdge: .bottom) { yearEntry }
     }
@@ -135,23 +144,25 @@ struct MacFilterBar<Search: View>: View {
 
     private var yearEntry: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Other Year").font(.headline)
-            TextField("e.g. 2035", text: $yearText)
+            Text(L10n.text("Other Year", "其他年份")).font(.headline)
+            TextField(L10n.text("e.g. 2035", "例如 2035"), text: $yearText)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 160)
                 .onSubmit(applyTypedYear)
-                .accessibilityLabel("Billing year")
+                .accessibilityLabel(L10n.text("Billing year", "扣款年份"))
                 .accessibilityIdentifier("filter.yearInput")
-            Text(yearText.isEmpty || typedYear != nil ? "Enter a year from 1 to 9999 to filter by that year’s charge schedule." : "Enter a whole-number year from 1 to 9999.")
+            Text(yearText.isEmpty || typedYear != nil
+                 ? L10n.text("Enter a year from 1 to 9999 to filter by that year’s charge schedule.", "输入 1–9999 之间的年份，按该年的扣款计划筛选。")
+                 : L10n.text("Enter a whole-number year from 1 to 9999.", "请输入 1–9999 之间的整数年份。"))
                 .font(.system(size: 13))
                 .foregroundStyle(yearText.isEmpty || typedYear != nil ? Color.secondary : Color.red)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button(role: .cancel) { askingYear = false } label: { Text("Cancel").font(.system(size: 14, weight: .medium)) }
+                Button(role: .cancel) { askingYear = false } label: { Text(L10n.text("Cancel", "取消")).font(.system(size: 14, weight: .medium)) }
                     .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
                     .keyboardShortcut(.cancelAction)
-                Button(action: applyTypedYear) { Text("Apply").font(.system(size: 14, weight: .medium)) }
+                Button(action: applyTypedYear) { Text(L10n.text("Apply", "应用")).font(.system(size: 14, weight: .medium)) }
                     .buttonStyle(MacActionButtonStyle(tone: .accent, bordered: true, rank: .primary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(typedYear == nil)
@@ -194,54 +205,55 @@ struct MacFilterBar<Search: View>: View {
 
     private var expiryControl: some View {
         HStack(spacing: 8) {
-            Toggle("Expires by", isOn: expiryOn)
+            Toggle(L10n.text("Expires by", "到期不晚于"), isOn: expiryOn)
                 .toggleStyle(MacChipToggleStyle())
                 .accessibilityIdentifier("filter.expires")
             if filters.expiresBy != nil {
-                DatePicker("Expiry date (inclusive)", selection: expiryDate, displayedComponents: .date)
+                DatePicker(L10n.text("Expiry date (inclusive)", "到期日期（含当日）"), selection: expiryDate, displayedComponents: .date)
                     .datePickerStyle(.compact)
                     .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "en_US"))
+                    .environment(\.locale, L10n.language.locale)
                     .modifier(MacMenuSurface())
-                    .accessibilityLabel("Expiry date, inclusive")
+                    .accessibilityLabel(L10n.text("Expiry date, inclusive", "到期日期，含当日"))
                     .accessibilityIdentifier("filter.expiresDate")
-                Text("Inclusive").foregroundStyle(.secondary)
+                Text(L10n.text("Inclusive", "含当日")).foregroundStyle(.secondary)
             }
         }
         .fixedSize()
-        .help("Shows only subscriptions with an explicit end date on or before the selected date, including expired ones and one-time paid subscriptions not listed this month. Subscriptions without an end date do not appear.")
+        .help(L10n.text("Shows only subscriptions with an explicit end date on or before the selected date, including expired ones and one-time paid subscriptions not listed this month. Subscriptions without an end date do not appear.",
+                        "只显示设有明确到期日、且在所选日期当天或之前到期的订阅，包括已过期和未在本月展示的已付清订阅；没有截止日期的订阅不会出现。"))
     }
 
     // MARK: 付款方式
 
     private var paymentPicker: some View {
-        MacMenuPicker(title: "Payment Method", valueText: paymentText, selection: $filters.paymentID, maxValueWidth: 240) {
-            Text("All").tag(Int?.none)
-            Text("Not Set").tag(Int?.some(0))
+        MacMenuPicker(title: L10n.text("Payment Method", "付款方式"), valueText: paymentText, selection: $filters.paymentID, maxValueWidth: 240) {
+            Text(L10n.text("All", "全部")).tag(Int?.none)
+            Text(L10n.text("Not Set", "未设置")).tag(Int?.some(0))
             Divider()
             ForEach(d.payment_methods) { Text(paymentTitle($0)).tag(Int?.some($0.id)) }
             if let id = filters.paymentID, id != 0, !d.payment_methods.contains(where: { $0.id == id }) {
-                Text("Deleted payment method").tag(Int?.some(id))
+                Text(L10n.text("Deleted payment method", "已删除的付款方式")).tag(Int?.some(id))
             }
         }
         .frame(maxWidth: 320, alignment: .leading)
         .fixedSize()
         .help(d.payment_methods.first(where: { $0.id == filters.paymentID }).map(Fmt.paymentLine)
-              ?? "Filter by payment method. “Not Set” shows subscriptions with no payment method.")
+              ?? L10n.text("Filter by payment method. “Not Set” shows subscriptions with no payment method.", "按付款方式筛选。「未设置」显示没有选择付款方式的订阅。"))
         .accessibilityIdentifier("filter.payment")
     }
 
     private var paymentText: String {
-        guard let id = filters.paymentID else { return "All" }
-        if id == 0 { return "Not Set" }
-        return d.payment_methods.first(where: { $0.id == id }).map(paymentTitle) ?? "Deleted payment method"
+        guard let id = filters.paymentID else { return L10n.text("All", "全部") }
+        if id == 0 { return L10n.text("Not Set", "未设置") }
+        return d.payment_methods.first(where: { $0.id == id }).map(paymentTitle) ?? L10n.text("Deleted payment method", "已删除的付款方式")
     }
 
     private func paymentTitle(_ method: Payment) -> String {
         let kind = method.kind == "bank_card" && !method.network.isEmpty
             ? PaymentText.network(method.network) : PaymentKinds.info(method.kind).label
         var parts = [kind]
-        if !method.last4.isEmpty { parts.append("Ending in " + method.last4) }
+        if !method.last4.isEmpty { parts.append(L10n.text("Ending in ", "尾号 ") + method.last4) }
         if !method.label.isEmpty && method.label.localizedCaseInsensitiveCompare(kind) != .orderedSame {
             parts.append(method.label)
         }
@@ -251,7 +263,9 @@ struct MacFilterBar<Search: View>: View {
     // MARK: 结果数与清除
 
     private var countText: String {
-        matched == total ? Fmt.plural(total, "subscription") : "Showing \(matched) of \(total)"
+        matched == total
+            ? L10n.text(Fmt.plural(total, "subscription"), "共 \(total) 个")
+            : L10n.text("Showing \(matched) of \(total)", "显示 \(matched) / \(total) 个")
     }
 
     /// 结果数与清除：由「全部」页放在搜索框同一行。
@@ -260,22 +274,24 @@ struct MacFilterBar<Search: View>: View {
             Text(countText)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(matched == total ? Fmt.plural(total, "subscription") : "\(matched) of \(Fmt.plural(total, "subscription")) match")
+                .accessibilityLabel(matched == total
+                                    ? L10n.text(Fmt.plural(total, "subscription"), "共 \(total) 个订阅")
+                                    : L10n.text("\(matched) of \(Fmt.plural(total, "subscription")) match", "符合条件 \(matched) 个，共 \(total) 个"))
                 .accessibilityIdentifier("filter.count")
             if filters.month != nil && filters.year == nil {
-                Text(verbatim: "Month uses \(overviewYear)")
+                Text(verbatim: L10n.text("Month uses \(overviewYear)", "月份按 \(overviewYear) 年"))
                     .foregroundStyle(.secondary)
-                    .help("With no year selected, the month applies to the year chosen in Overview.")
+                    .help(L10n.text("With no year selected, the month applies to the year chosen in Overview.", "未选年份时，月份按纵览所选年度计算。"))
             }
             if filters.activeCount > 0 {
                 Button { filters = MacLedgerFilter() } label: {
                     HStack(spacing: 6) {
                         MacGlyph(kind: .clear, size: 15)
-                        Text("Clear Filters (\(filters.activeCount))").font(.system(size: 14, weight: .medium))
+                        Text(L10n.text("Clear Filters (\(filters.activeCount))", "清除筛选（\(filters.activeCount)）")).font(.system(size: 14, weight: .medium))
                     }
                 }
                 .buttonStyle(MacActionButtonStyle(tone: .neutral, bordered: true, rank: .secondary))
-                .help("Clear all filters and keep the search text")
+                .help(L10n.text("Clear all filters and keep the search text", "清除全部筛选条件，保留搜索文字"))
                 .accessibilityIdentifier("filter.clear")
             }
         }

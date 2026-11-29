@@ -101,6 +101,13 @@ def make_release(temp):
         raise ValueError("Expected an arm64 release")
     widget = app / "Contents/PlugIns/CheckSubMacWidget.appex/Contents/Info.plist"
     widget_info = plistlib.loads(widget.read_bytes())
+    for bundle, names in ((app, ("InfoPlist.strings",)),
+                          (widget.parents[1], ("InfoPlist.strings", "Localizable.strings"))):
+        for language in ("en", "zh-Hans"):
+            resources = bundle / "Contents/Resources" / (language + ".lproj")
+            for name in names:
+                if not (resources / name).is_file():
+                    raise ValueError(f"Missing {language} {name} in {bundle.name}")
     for key in ("CFBundleVersion", "CFBundleShortVersionString"):
         if widget_info[key] != info[key]:
             raise ValueError(f"Widget and app disagree on {key}")

@@ -35,12 +35,15 @@ struct UpcomingEntry: TimelineEntry {
     /// nil = the app has not written a snapshot yet.
     let events: [UpcomingEvent]?
     let source: Source
+    let language: LedgerLanguage
+    var copy: WidgetText { WidgetText(language: language.resolved()) }
 }
 
 struct UpcomingProvider: TimelineProvider {
     var clock: () -> Date = Date.init
     var readRules: () -> [WidgetRule]? = { WidgetSnapshot.read() }
     var timeZone: TimeZone = .autoupdatingCurrent
+    var readLanguage: () -> LedgerLanguage = { WidgetSnapshot.language() }
 
     func placeholder(in context: Context) -> UpcomingEntry { sample() }
 
@@ -52,57 +55,51 @@ struct UpcomingProvider: TimelineProvider {
         completion(timeline(preview: context.isPreview))
     }
 
-    func sample() -> UpcomingEntry { UpcomingSamples.entry(now: clock(), timeZone: timeZone) }
+    func sample() -> UpcomingEntry { UpcomingSamples.entry(now: clock(), timeZone: timeZone, language: readLanguage()) }
 
     func snapshot(preview: Bool) -> UpcomingEntry {
-        preview ? sample() : Self.live(at: clock(), rules: readRules(), timeZone: timeZone)
+        preview ? sample() : Self.live(at: clock(), rules: readRules(), timeZone: timeZone, language: readLanguage())
     }
 
     func timeline(preview: Bool) -> Timeline<UpcomingEntry> {
         if preview { return Timeline(entries: [sample()], policy: .never) }
         let now = clock()
         let rules = readRules()
+        let language = readLanguage()
         let today = CivilDate.today(now: now, timeZone: timeZone)
         // One entry per local midnight through the first day of next month, then reload.
         let midnights = today.lastDayOfMonth.epochDay - today.epochDay + 1
-        let entries = Upcoming.entryDates(from: now, count: midnights, timeZone: timeZone).map { Self.live(at: $0, rules: rules, timeZone: timeZone) }
+        let entries = Upcoming.entryDates(from: now, count: midnights, timeZone: timeZone).map { Self.live(at: $0, rules: rules, timeZone: timeZone, language: language) }
         return Timeline(entries: entries, policy: rules == nil ? .after(now.addingTimeInterval(30 * 60)) : .atEnd)
     }
 
-    static func live(at date: Date, rules: [WidgetRule]?, timeZone: TimeZone = .current) -> UpcomingEntry {
+    static func live(at date: Date, rules: [WidgetRule]?, timeZone: TimeZone = .current, language: LedgerLanguage = .system) -> UpcomingEntry {
         let today = CivilDate.today(now: date, timeZone: timeZone)
         return UpcomingEntry(date: date, today: today,
-                             events: rules.map { Upcoming.events(for: $0, today: today) }, source: .live)
+                             events: rules.map { Upcoming.events(for: $0, today: today) }, source: .live, language: language)
     }
 }
 
 /// Gallery and placeholder content only. Never written to or mixed with the App Group snapshot.
 enum UpcomingSamples {
-    static func entry(now: Date, timeZone: TimeZone = .current) -> UpcomingEntry {
+    static func entry(now: Date, timeZone: TimeZone = .current, language: LedgerLanguage = .system) -> UpcomingEntry {
         let today = CivilDate.today(now: now, timeZone: timeZone)
-        return UpcomingEntry(date: now, today: today, events: events(today: today), source: .sample)
+        let effective = language.resolved()
+        return UpcomingEntry(date: now, today: today, events: events(today: today, language: effective),
+                             source: .sample, language: language)
     }
 
-    static func events(today: CivilDate) -> [UpcomingEvent] {
+    static func events(today: CivilDate, language: LedgerLanguage) -> [UpcomingEvent] {
         let rows: [(String, Int, Bool, Bool)] = [
-            ("Video Plus", 0, true, false), ("Cloud Storage 2TB", 1, true, false),
-            ("Dictionary App", 4, true, false), ("Music Family", 4, true, true), ("Fitness Course Pack", 9, false, true),
-            ("News Digest", 12, true, false), ("Podcast Plus", 12, true, false),
+            (language.text("Video Plus", "视频会员"), 0, true, false), (language.text("Cloud Storage 2TB", "云存储 2TB"), 1, true, false),
+            (language.text("Dictionary App", "词典 App"), 4, true, false), (language.text("Music Family", "音乐家庭版"), 4, true, true), (language.text("Fitness Course Pack", "健身课程包"), 9, false, true),
+            (language.text("News Digest", "新闻订阅"), 12, true, false), (language.text("Podcast Plus", "播客会员"), 12, true, false),
         ]
         let last = today.lastDayOfMonth
         return rows.enumerated().map { index, row in
             let date = min(today.adding(days: row.1) ?? today, last)
             return UpcomingEvent(subscriptionID: -(index + 1), name: row.0, date: date, renews: row.2, ends: row.3)
         }
-    }
-}
-
-// MARK: - Copy
-
-enum UpcomingCopy {
-    /// The file may be absent or macOS may have denied this extension access.
-    static func notSynced(downloads: Bool = WidgetSnapshot.usesDownloadsFolder) -> String {
-        downloads ? "Check sharing in CheckSub: Ledger → Desktop Widget" : "Open CheckSub to load your subscriptions"
     }
 }
 
@@ -225,9 +222,11 @@ struct UpcomingView: View {
 
 struct UpcomingContent: View {
     let entry: UpcomingEntry
+    private var copy: WidgetText { entry.copy }
     let family: WidgetFamily
     let fullColor: Bool
-    var missingMessage = UpcomingCopy.notSynced()
+    var missingMessage: String?
+    private var noticeText: String { missingMessage ?? entry.copy.notSynced() }
     @Environment(\.colorScheme) private var scheme
     private var palette: Palette { Palette(scheme: scheme) }
 
@@ -239,7 +238,7 @@ struct UpcomingContent: View {
     var body: some View {
         Group {
             if family == .systemLarge {
-                LargeUpcoming(entry: entry, palette: palette, fullColor: fullColor, missingMessage: missingMessage)
+                LargeUpcoming(entry: entry, palette: palette, fullColor: fullColor, missingMessage: noticeText)
             } else {
                 content
             }
@@ -247,31 +246,31 @@ struct UpcomingContent: View {
             .padding(.horizontal, family == .systemLarge ? Scale.largeSide : sideInset)
             .padding(.vertical, family == .systemLarge ? Scale.largeTop : verticalInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
+            .environment(\.locale, entry.language.locale)
     }
 
     /// `trailing` is the total count, or the hidden count when rows overflow. Never takes a row of its own.
     private func header(trailing: String?, hidden: Int = 0) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             #if os(macOS)
-            Text(Upcoming.monthName(entry.today.month))
+            Text(copy.monthName(entry.today.month))
                 .font(Scale.title)
                 .minimumScaleFactor(0.75)
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .widgetAccentable()
-            Label(Upcoming.chargeWord, systemImage: "arrow.triangle.2.circlepath")
+            Label(copy.chargeWord, systemImage: "arrow.triangle.2.circlepath")
                 .labelStyle(KindLabelStyle())
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .fixedSize()
-            Label(Upcoming.expiryWord, systemImage: "hourglass")
+            Label(copy.expiryWord, systemImage: "hourglass")
                 .labelStyle(KindLabelStyle())
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? palette.expiry : .primary)
                 .widgetAccentable()
                 .fixedSize()
             #else
-            Text(Upcoming.title(month: entry.today.month))
+            Text(copy.title(month: entry.today.month))
                 .font(Scale.title)
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .widgetAccentable()
@@ -288,15 +287,15 @@ struct UpcomingContent: View {
         }
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenHeader(month: entry.today.month, events: entry.events, today: entry.today, hidden: hidden))
+        .accessibilityLabel(copy.spokenHeader(month: entry.today.month, events: entry.events, today: entry.today, hidden: hidden))
     }
 
     @ViewBuilder private var content: some View {
         switch entry.events {
         case nil:
-            notice(symbol: "arrow.up.forward.app", text: missingMessage)
+            notice(symbol: "arrow.up.forward.app", text: noticeText)
         case let events? where events.isEmpty:
-            notice(symbol: "checkmark.circle", text: Upcoming.emptyText)
+            notice(symbol: "checkmark.circle", text: copy.emptyText)
         case let events?:
             // Largest row count that fits (iOS default size: 4; the Mac list may start at 5).
             ViewThatFits(in: .vertical) {
@@ -323,10 +322,10 @@ struct UpcomingContent: View {
         let shown = Array(events.prefix(rows))
         let hidden = events.count - shown.count
         return VStack(alignment: .leading, spacing: 4) {
-            header(trailing: hidden > 0 ? Upcoming.moreCount(hidden) : Upcoming.itemCount(events.count), hidden: hidden)
+            header(trailing: hidden > 0 ? copy.moreCount(hidden) : copy.itemCount(events.count), hidden: hidden)
             VStack(alignment: .leading, spacing: 1.5) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, event in
-                    Row(event: event, today: entry.today, palette: palette, fullColor: fullColor,
+                    Row(event: event, today: entry.today, copy: copy, palette: palette, fullColor: fullColor,
                         sample: entry.source == .sample,
                         showLead: index == 0 || shown[index - 1].date != event.date)
                 }
@@ -339,6 +338,7 @@ struct UpcomingContent: View {
 private struct Row: View {
     let event: UpcomingEvent
     let today: CivilDate
+    let copy: WidgetText
     let palette: Palette
     let fullColor: Bool
     let sample: Bool
@@ -347,7 +347,7 @@ private struct Row: View {
     var showLead = true
     private var days: Int { Upcoming.days(from: today, to: event.date) }
     /// "Today"/"Tomorrow" for the next two days, then weekday and day of month ("Fri 27"); the full wording stays in the spoken label.
-    private var lead: String { days <= 1 ? Upcoming.relative(days) : Upcoming.weekdayLabel(event.date) + " " + String(event.date.day) }
+    private var lead: String { copy.dayColumn(event.date, today: today) }
     private var tint: Color { event.ends ? palette.expiry : palette.accent }
 
     var body: some View {
@@ -388,7 +388,7 @@ private struct Row: View {
         .padding(.vertical, Scale.rowPad)
         .modifier(EventBox(palette: palette, fullColor: fullColor))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenEvent(event, today: today))
+        .accessibilityLabel(copy.spokenEvent(event, today: today))
     }
     #endif
 
@@ -409,7 +409,7 @@ private struct Row: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .privacySensitive(!sample)
 
-            Label(Upcoming.kindLabel(event), systemImage: event.ends ? "hourglass" : "arrow.triangle.2.circlepath")
+            Label(copy.kindLabel(event), systemImage: event.ends ? "hourglass" : "arrow.triangle.2.circlepath")
                 .labelStyle(KindLabelStyle())
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? tint : .primary)
@@ -425,7 +425,7 @@ private struct Row: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenEvent(event, today: today))
+        .accessibilityLabel(copy.spokenEvent(event, today: today))
     }
 }
 
@@ -486,6 +486,7 @@ private struct Notice: View {
 /// Same month-from-today events as the medium widget, grouped by day under a count strip.
 private struct LargeUpcoming: View {
     let entry: UpcomingEntry
+    private var copy: WidgetText { entry.copy }
     let palette: Palette
     let fullColor: Bool
     let missingMessage: String
@@ -497,7 +498,7 @@ private struct LargeUpcoming: View {
         case nil:
             shell { Notice(symbol: "arrow.up.forward.app", text: missingMessage) }
         case let events? where events.isEmpty:
-            shell { Notice(symbol: "checkmark.circle", text: Upcoming.emptyText) }
+            shell { Notice(symbol: "checkmark.circle", text: copy.emptyText) }
         case let events?:
             let groups = Upcoming.groups(events)
             let summary = Upcoming.summary(events, today: entry.today)
@@ -526,14 +527,10 @@ private struct LargeUpcoming: View {
     /// Mac wording separates the true total from the other counts.
     private func totalText(_ count: Int) -> String {
         #if os(macOS)
-        return "\(count) total"
+        return copy.totalCount(count)
         #else
-        return Upcoming.itemCount(count)
+        return copy.itemCount(count)
         #endif
-    }
-
-    private var soonTitle: String {
-        "Next \(Upcoming.soonDays) days"
     }
 
     private func shell<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -547,14 +544,14 @@ private struct LargeUpcoming: View {
     private func page(_ total: Int, groups: [DayGroup], summary: UpcomingSummary?, lines: Int) -> some View {
         let page = Upcoming.pageGroups(groups, lines: lines)
         return VStack(alignment: .leading, spacing: 8) {
-            header(trailing: page.hidden > 0 ? Upcoming.moreCount(page.hidden) : totalText(total), more: page.hidden > 0, hidden: page.hidden)
+            header(trailing: page.hidden > 0 ? copy.moreCount(page.hidden) : totalText(total), more: page.hidden > 0, hidden: page.hidden)
             if let summary { strip(summary) }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(page.groups) { group in
                     VStack(alignment: .leading, spacing: 2) {
                         dayHeading(group.date)
                         ForEach(group.events) { event in
-                            LargeRow(event: event, today: entry.today, palette: palette, fullColor: fullColor, sample: sample)
+                            LargeRow(event: event, today: entry.today, copy: copy, palette: palette, fullColor: fullColor, sample: sample)
                         }
                     }
                 }
@@ -566,7 +563,7 @@ private struct LargeUpcoming: View {
     /// `trailing` is the total, or the hidden count when days overflow (with a chevron: tap opens All).
     private func header(trailing: String?, more: Bool, hidden: Int = 0) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(Upcoming.title(month: entry.today.month))
+            Text(copy.title(month: entry.today.month))
                 .font(Scale.title)
                 .foregroundStyle(fullColor ? palette.accent : .primary)
                 .widgetAccentable()
@@ -589,14 +586,14 @@ private struct LargeUpcoming: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenHeader(month: entry.today.month, events: entry.events, today: entry.today, hidden: hidden))
+        .accessibilityLabel(copy.spokenHeader(month: entry.today.month, events: entry.events, today: entry.today, hidden: hidden))
     }
 
     private func strip(_ summary: UpcomingSummary) -> some View {
         HStack(spacing: 6) {
-            tile(Upcoming.chargeWord, summary.renewals, "arrow.triangle.2.circlepath", palette.accent, accentable: false)
-            tile(Upcoming.expiryWord, summary.expiries, "hourglass", palette.expiry, accentable: true)
-            tile(soonTitle, summary.soon, "calendar", palette.accent, accentable: false)
+            tile(copy.chargeWord, summary.renewals, "arrow.triangle.2.circlepath", palette.accent, accentable: false)
+            tile(copy.expiryWord, summary.expiries, "hourglass", palette.expiry, accentable: true)
+            tile(copy.soonTitle, summary.soon, "calendar", palette.accent, accentable: false)
         }
     }
 
@@ -622,18 +619,18 @@ private struct LargeUpcoming: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(Upcoming.itemCount(value))")
+        .accessibilityLabel(title + copy.language.text(", ", "，") + copy.itemCount(value))
     }
 
     private func dayHeading(_ date: CivilDate) -> some View {
         let days = Upcoming.days(from: entry.today, to: date)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(Upcoming.relative(days))
+            Text(copy.relative(days))
                 .font(Scale.dayHeading)
                 .monospacedDigit()
                 .foregroundStyle(fullColor && days <= 1 ? palette.accent : .primary)
                 .widgetAccentable()
-            Text(Upcoming.groupTitle(date))
+            Text(copy.groupTitle(date))
                 .font(Scale.dayDate)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
@@ -649,6 +646,7 @@ private struct LargeUpcoming: View {
 private struct LargeRow: View {
     let event: UpcomingEvent
     let today: CivilDate
+    let copy: WidgetText
     let palette: Palette
     let fullColor: Bool
     let sample: Bool
@@ -679,7 +677,7 @@ private struct LargeRow: View {
         .padding(.vertical, 2.5)
         .modifier(EventBox(palette: palette, fullColor: fullColor))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenEvent(event, today: today))
+        .accessibilityLabel(copy.spokenEvent(event, today: today))
     }
     #endif
 
@@ -695,7 +693,7 @@ private struct LargeRow: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .privacySensitive(!sample)
-            Text(Upcoming.kindLabel(event))
+            Text(copy.kindLabel(event))
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? tint : .secondary)
                 .fixedSize()
@@ -709,7 +707,7 @@ private struct LargeRow: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Upcoming.spokenEvent(event, today: today))
+        .accessibilityLabel(copy.spokenEvent(event, today: today))
     }
 }
 
@@ -720,7 +718,7 @@ private enum PreviewData {
     static let now = Date()
     static let today = CivilDate.today(now: now)
     static func entry(_ events: [UpcomingEvent]?) -> UpcomingEntry {
-        UpcomingEntry(date: now, today: today, events: events, source: .sample)
+        UpcomingEntry(date: now, today: today, events: events, source: .sample, language: .system)
     }
     static var overflow: [UpcomingEvent] {
         (0..<7).map { index in

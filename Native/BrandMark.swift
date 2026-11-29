@@ -134,7 +134,7 @@ struct CardNetworkMark: View {
     /// Canonical network name for text; nil when the network is not recognised.
     static func displayName(_ network: String) -> String? {
         switch classify(network) {
-        case .unionpay: return "UnionPay"
+        case .unionpay: return L10n.text("UnionPay", "银联 UnionPay")
         case .visa: return "Visa"
         case .mastercard: return "Mastercard"
         case .amex: return "American Express"

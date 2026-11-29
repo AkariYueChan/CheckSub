@@ -13,6 +13,7 @@ from ledger import (Problem, legacy_calendar_uid, clean_text, currency, database
                     validate_subscription, valid_date, QUOTED_CURRENCIES)
 from logo_images import MAX_IMAGE, clean_svg, clean_png
 from logo_store import attach_library
+from i18n import T
 
 # Explicit columns make the transfer format independent of physical SQLite column order.
 TABLES = {
@@ -121,7 +122,7 @@ def read_value(line, at, kind):
             if line.startswith(suffix, match.end()):
                 value = bytes.fromhex(match[0])
                 return (value if kind == "b" else value.decode()), match.end() + len(suffix)
-    raise Problem(BAD)
+    raise Problem(T(BAD))
 
 
 def stage(db, path):
@@ -130,22 +131,22 @@ def stage(db, path):
     with Path(path).open("rb") as src:
         header = src.readline(100)
         if header not in (HEADER, LEGACY_HEADER):
-            raise Problem("Choose a .sql backup exported by CheckSub.")
+            raise Problem(T("Choose a .sql backup exported by CheckSub."))
         start = schema(header)
         if src.read(len(start)-len(header)) != start[len(header):]:
-            raise Problem("Choose a .sql backup exported by CheckSub.")
+            raise Problem(T("Choose a .sql backup exported by CheckSub."))
         digest = hashlib.sha256(start)
         while True:
             raw = src.readline(MAX_LINE)
             if not raw.endswith(b"\n"):
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             digest.update(raw)
             if raw == END:
                 break
             line = raw.decode()
             match = re.match(r"INSERT INTO ([a-z_]+) VALUES\(", line)
             if not match or match[1] not in COLUMNS:
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             name = match[1]
             pos = match.end()
             values = []
@@ -154,12 +155,12 @@ def stage(db, path):
             for i, kind in enumerate(kinds):
                 if i:
                     if line[pos:pos+1] != ",":
-                        raise Problem(BAD)
+                        raise Problem(T(BAD))
                     pos += 1
                 value, pos = read_value(line, pos, kind)
                 values.append(value)
             if line[pos:] != ");\n":
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             record = dict(zip(COLUMNS[name], values))
             if legacy_subscription:
                 record["calendar_uid"] = legacy_calendar_uid(record)
@@ -169,17 +170,17 @@ def stage(db, path):
             db.execute(f"INSERT INTO temp.incoming_{name} VALUES ({marks})", values)
         expected = FOOTER + digest.hexdigest().encode() + b"\n"
         if not hmac.compare_digest(src.read(len(expected)+1), expected):
-            raise Problem("The backup checksum is incorrect. Choose a complete copy.")
+            raise Problem(T("The backup checksum is incorrect. Choose a complete copy."))
     db.commit()
 
 
 def validate_record(name, row):
     if name in ("subscriptions", "payment_methods"):
         if not (0 < row["id"] < 2**63-1 and 0 < row["version"] < 2**63-1):
-            raise Problem(BAD)
+            raise Problem(T(BAD))
         (validate_subscription if name == "subscriptions" else validate_payment)(row)
         if name == "subscriptions" and not re.fullmatch(r"[0-9a-f]{32}", row["calendar_uid"]):
-            raise Problem(BAD)
+            raise Problem(T(BAD))
     elif name == "subscription_reminders":
         valid_date(row["remind_on"], "reminder date")
     elif name == "categories":
@@ -191,36 +192,36 @@ def validate_record(name, row):
         if (not re.fullmatch(r"custom-[a-f0-9]{32}", row["id"]) or len(data) > MAX_IMAGE
                 or row["mime"] not in ("image/png", "image/svg+xml")
                 or hashlib.sha256(data).hexdigest() != row["digest"]):
-            raise Problem(BAD)
+            raise Problem(T(BAD))
         clean_text(row, "en", "icon name", 80, required=True)
         clean_text(row, "zh", "Chinese icon name", 80)
         canonical = (clean_png if row["mime"] == "image/png" else clean_svg)(data)
         if canonical != data:
-            raise Problem("The backup contains an invalid custom icon.")
+            raise Problem(T("The backup contains an invalid custom icon."))
     elif name in ("exchange","currency_quotes"):
         valid_date(row["date"], "exchange rate date")
         if row["fetched_at"] < 0:
-            raise Problem(BAD)
+            raise Problem(T(BAD))
         if name == "exchange":
             rates = json.loads(row["rates"])
             if not isinstance(rates, dict) or not set(QUOTED_CURRENCIES).issubset(rates) or rates.get("EUR") != "1":
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             for code, rate in rates.items():
                 currency(code)
                 if not isinstance(rate, str) or len(rate) > 64:
-                    raise Problem(BAD)
+                    raise Problem(T(BAD))
                 quote_rate(rate)
         else:
             if row["currency"] != "TWD" or len(row["rate"]) > 64:
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             quote_rate(row["rate"])
     elif name == "id_counters":
         if row["name"] not in ("subscriptions", "payment_methods") or not 0 <= row["seq"] < 2**63-1:
-            raise Problem(BAD)
+            raise Problem(T(BAD))
     elif name == "create_receipts":
         if not (re.fullmatch(r"[A-Za-z0-9_-]{16,100}",row["request_id"])
                 and re.fullmatch(r"[a-f0-9]{64}",row["fingerprint"]) and row["subscription_id"] > 0):
-            raise Problem(BAD)
+            raise Problem(T(BAD))
 
 
 def restore(ledger, source):
@@ -230,13 +231,13 @@ def restore(ledger, source):
             db.execute("PRAGMA temp_store=FILE")
             stage(db, source)
             if db.execute("SELECT count(*) FROM temp.incoming_preferences WHERE singleton=1").fetchone()[0] != 1:
-                raise Problem(BAD)
+                raise Problem(T(BAD))
             attach_library(db)
             if db.execute("PRAGMA main.journal_mode=DELETE").fetchone()[0] != "delete":
-                raise Problem("The ledger is busy. Try importing again.")
+                raise Problem(T("The ledger is busy. Try importing again."))
             try:
                 if db.execute("PRAGMA icons.journal_mode=DELETE").fetchone()[0] != "delete":
-                    raise Problem("The icon library is busy. Try importing again.")
+                    raise Problem(T("The icon library is busy. Try importing again."))
                 db.execute("PRAGMA main.synchronous=FULL")
                 db.execute("PRAGMA icons.synchronous=FULL")
                 db.execute("BEGIN IMMEDIATE")
@@ -245,7 +246,7 @@ def restore(ledger, source):
                         db.execute(f"DELETE FROM {target(name)}")
                 duplicates = db.execute("SELECT name FROM temp.incoming_id_counters GROUP BY name HAVING count(*)>1").fetchone()
                 if duplicates:
-                    raise Problem(BAD)
+                    raise Problem(T(BAD))
                 for name, columns in COLUMNS.items():
                     if name == "id_counters":
                         # Explicit rowids above have recreated the sequences. Preserve the source high-water marks.
@@ -258,11 +259,11 @@ def restore(ledger, source):
                     AND NOT EXISTS (SELECT 1 FROM icons.custom_logos WHERE id=s.logo_id) LIMIT 1
                 """).fetchone()
                 if missing or db.execute("PRAGMA main.foreign_key_check").fetchone():
-                    raise Problem("A subscription refers to a payment method, icon or reminder missing from the backup.")
+                    raise Problem(T("A subscription refers to a payment method, icon or reminder missing from the backup."))
                 db.commit()
             finally:
                 db.rollback()
                 with suppress(sqlite3.OperationalError):
                     db.execute("PRAGMA main.journal_mode=WAL")
         except (UnicodeError, ValueError, OverflowError, InvalidOperation, sqlite3.IntegrityError, RecursionError) as err:
-            raise Problem(BAD) from err
+            raise Problem(T(BAD)) from err

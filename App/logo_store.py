@@ -1,4 +1,5 @@
 """Per-ledger SQLite image library, seeded with the offline artwork supplied with the app."""
+from i18n import T
 import json
 import os
 import shutil
@@ -36,7 +37,7 @@ def prepare_library(ledger, main, owner, version):
     destination = library_path(ledger)
     if not destination.exists():
         if version >= 6:
-            raise sqlite3.DatabaseError("The icon library is missing. Restore it from the same backup: " + destination.name)
+            raise sqlite3.DatabaseError(T("The icon library is missing. Restore it from the same backup: {name}", name=destination.name))
         with NamedTemporaryFile(dir=destination.parent, delete=False) as tmp:
             staged = Path(tmp.name)
         try:
@@ -47,12 +48,12 @@ def prepare_library(ledger, main, owner, version):
 
     with closing(sqlite3.connect(destination.as_uri() + "?mode=rw", uri=True, timeout=8)) as icons, icons:
         if icons.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
-            raise sqlite3.DatabaseError("The icon library format is invalid. Check " + destination.name)
+            raise sqlite3.DatabaseError(T("The icon library format is invalid. Check {name}", name=destination.name))
         icons.execute("ATTACH DATABASE ? AS bundled", (BUNDLED.as_uri() + "?mode=ro",))
         icons.execute("BEGIN IMMEDIATE")
         revision, existing_owner = icons.execute("SELECT revision,owner FROM main.library_info WHERE singleton=1").fetchone()
         if (version >= 6 or existing_owner is not None) and existing_owner != owner:
-            raise sqlite3.DatabaseError("This icon library belongs to another ledger. Restore both files from the same backup.")
+            raise sqlite3.DatabaseError(T("This icon library belongs to another ledger. Restore both files from the same backup."))
         bundled_revision = icons.execute("SELECT revision FROM bundled.library_info WHERE singleton=1").fetchone()[0]
         if revision != bundled_revision:
             for table in ("brands", "builtin_images"):
@@ -67,7 +68,7 @@ def prepare_library(ledger, main, owner, version):
                 icons.execute("INSERT INTO main.custom_logos VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", values)
                 copied = icons.execute("SELECT id,en,zh,mime,digest,image FROM main.custom_logos WHERE id=?", (row[0],)).fetchone()
                 if copied != values:
-                    raise sqlite3.DatabaseError("Custom icon migration failed verification. The originals are still in the ledger.")
+                    raise sqlite3.DatabaseError(T("Custom icon migration failed verification. The originals are still in the ledger."))
 
 
 def list_brands(db):

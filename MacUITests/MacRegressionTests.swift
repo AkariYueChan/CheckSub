@@ -11,11 +11,11 @@ final class MacRegressionTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(theme: String, preferredLanguage: String? = nil) -> XCUIApplication {
+    private func launch(theme: String, preferredLanguage: String = "en") -> XCUIApplication {
         let app = XCUIApplication()
         // 测试账本的主题偏好存放在独立 suite，读不到启动参数；这里用系统外观让 App 以浅色或深色启动。
         app.launchArguments = ["-CheckSubUITest", ledgerID, "-AppleInterfaceStyle", theme == "dark" ? "Dark" : "Light"]
-        if let preferredLanguage { app.launchArguments += ["-AppleLanguages", "(\(preferredLanguage))"] }
+        app.launchArguments += ["-AppleLanguages", "(\(preferredLanguage))"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["overview.total"].waitForExistence(timeout: 30), "账本未打开")
         return app
@@ -91,7 +91,12 @@ final class MacRegressionTests: XCTestCase {
         }
         XCTAssertTrue(calendar.isHittable, app.windows.firstMatch.debugDescription)
         calendar.click()
-        XCTAssertTrue(waitForLabel(item("overview.calendar.result"), "No subscription events"))
+        let receipt = item("overview.calendar.result")
+        XCTAssertTrue(waitForLabel(receipt, "No subscription events"))
+        chooseLanguage("zh-Hans", in: app)
+        XCTAssertTrue(waitForLabel(receipt, "没有需要添加的订阅日程"))
+        chooseLanguage("en", in: app)
+        XCTAssertTrue(waitForLabel(receipt, "No subscription events"))
         app.typeKey("p", modifierFlags: [.command, .option])
         item("payment.empty.add").click()
         item("payment.kind.apple_pay").click()
@@ -135,25 +140,206 @@ final class MacRegressionTests: XCTestCase {
         XCTAssertTrue(waitForLabel(app.descendants(matching: .any)["overview.total"].firstMatch, "MOP"))
     }
 
-    func testEnglishNavigationWithChineseSystemPreference() {
+    func testSelectedSampleCategorySurvivesLanguageSwitch() {
+        let app = launch(theme: "light")
+        showDemo(app)
+        app.buttons["bottom.all"].click()
+        let category = app.descendants(matching: .any)["filter.category"].firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: 6))
+        reveal(category, in: app, towardsBottom: false)
+        category.click()
+        app.menuItems["Music"].click()
+        XCTAssertTrue(waitForLabel(category, "Music"))
+        chooseLanguage("zh-Hans", in: app)
+        XCTAssertTrue(waitForLabel(category, "音乐"))
+        XCTAssertFalse(app.descendants(matching: .any)["all.empty"].exists)
+    }
+
+    func testSystemChineseNavigation() {
         let app = launch(theme: "light", preferredLanguage: "zh-Hans")
         let monthLabel = app.buttons["overview.month"].firstMatch.label
-        let monthNames = DateFormatter()
-        monthNames.locale = Locale(identifier: "en_US")
-        XCTAssertTrue(monthNames.monthSymbols.contains(where: { monthLabel.contains($0) }), monthLabel)
-        let menu = app.menuBarItems["Ledger"].firstMatch
+        XCTAssertTrue(monthLabel.contains("月"), monthLabel)
+        let menu = app.menuBarItems["账本"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.click()
-        XCTAssertTrue(app.menuItems["All Subscriptions"].firstMatch.exists)
-        XCTAssertTrue(app.menuItems["Next Month"].firstMatch.exists)
+        XCTAssertTrue(app.menuItems["全部"].firstMatch.exists)
+        XCTAssertTrue(app.menuItems["下个月"].firstMatch.exists)
         app.typeKey(.escape, modifierFlags: [])
         let add = app.buttons["bottom.add"].firstMatch
-        XCTAssertEqual(add.label, "Add Subscription")
+        XCTAssertEqual(add.label, "新增订阅")
         XCTAssertTrue(add.isHittable)
         add.click()
         XCTAssertTrue(app.textFields["subscription.name"].firstMatch.waitForExistence(timeout: 8))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.textFields["subscription.name"].firstMatch.waitForNonExistence(timeout: 8))
+    }
+
+    @discardableResult
+    private func chooseLanguage(_ code: String, in app: XCUIApplication) -> XCUIElement {
+        app.typeKey(",", modifierFlags: .command)
+        let option = app.descendants(matching: .any)["settings.language." + code].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 8), "Language settings should be accessible with Command-comma")
+        let window = app.windows.containing(.any, identifier: "settings.language." + code).firstMatch
+        XCTAssertTrue(option.isHittable)
+        option.click()
+        let capture = XCTAttachment(screenshot: window.screenshot())
+        capture.name = "settings-" + code
+        capture.lifetime = .keepAlways
+        add(capture)
+        window.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(window.waitForNonExistence(timeout: 6))
+        return app.windows["main"].firstMatch
+    }
+
+    func testLanguageOverridePersistsAndSystemResumes() {
+        var app = launch(theme: "light", preferredLanguage: "zh-Hans")
+        let addButton = { app.buttons["bottom.add"].firstMatch }
+        XCTAssertTrue(waitForLabel(addButton(), "新增订阅"))
+        chooseLanguage("en", in: app)
+        XCTAssertTrue(waitForLabel(addButton(), "Add Subscription"))
+        XCTAssertTrue(waitForLabel(app.descendants(matching: .any)["overview.share.empty"].firstMatch, "No category data"))
+        app.terminate()
+        app = launch(theme: "dark", preferredLanguage: "zh-Hans")
+        XCTAssertTrue(waitForLabel(addButton(), "Add Subscription"))
+        chooseLanguage("system", in: app)
+        XCTAssertTrue(waitForLabel(addButton(), "新增订阅"))
+        XCTAssertTrue(waitForLabel(app.descendants(matching: .any)["overview.share.empty"].firstMatch, "暂无占比"))
+        app.terminate()
+        app = launch(theme: "light", preferredLanguage: "en")
+        XCTAssertTrue(waitForLabel(addButton(), "Add Subscription"))
+    }
+
+    func testCurrencyNamesSwitchWhileTheLedgerKeepsItsCurrency() throws {
+        let app = launch(theme: "dark", preferredLanguage: "zh-Hans")
+        func currencyMenu(_ code: String) throws -> XCUIElement {
+            let candidates = app.menuButtons.matching(NSPredicate(format: "value == %@", code))
+            return try XCTUnwrap(candidates.allElementsBoundByIndex.first { $0.isHittable })
+        }
+        try currencyMenu("CNY").click()
+        let chinese = app.menuItems["MOP · 澳门币"].firstMatch
+        XCTAssertTrue(chinese.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.menuItems["TWD · 新台币"].firstMatch.exists)
+        chinese.click()
+        let total = app.descendants(matching: .any)["overview.total"].firstMatch
+        XCTAssertTrue(waitForLabel(total, "MOP"))
+        chooseLanguage("en", in: app)
+        XCTAssertTrue(waitForLabel(total, "MOP"))
+        try currencyMenu("MOP").click()
+        XCTAssertTrue(app.menuItems["MOP · Macanese pataca"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.menuItems["TWD · New Taiwan dollar"].firstMatch.exists)
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    private func assertInSheet(_ element: XCUIElement, sheet: XCUIElement) {
+        XCTAssertTrue(element.exists)
+        XCTAssertGreaterThanOrEqual(element.frame.minX, sheet.frame.minX - 1)
+        XCTAssertLessThanOrEqual(element.frame.maxX, sheet.frame.maxX + 1)
+    }
+
+    func testWidgetSetupAndPendingExportFollowTheLanguage() {
+        let app = launch(theme: "dark")
+        let window = app.windows["main"].firstMatch
+        resize(window, to: CGSize(width: 560, height: 470))
+        app.menuBarItems["Ledger"].click()
+        app.menuItems["Desktop Widget…"].click()
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.buttons["Turn On Local Widget"].waitForExistence(timeout: 6))
+        chooseLanguage("zh-Hans", in: app)
+        let enable = sheet.buttons["开启本地小组件"]
+        XCTAssertTrue(enable.waitForExistence(timeout: 6))
+        assertInSheet(enable, sheet: sheet)
+        let image = XCTAttachment(screenshot: sheet.screenshot())
+        image.name = "widget-setup-zh-Hans"
+        image.lifetime = .keepAlways
+        add(image)
+        sheet.buttons["完成"].click()
+        app.buttons["bottom.all"].click()
+        app.buttons["transfer.export"].click()
+        let save = app.buttons["transfer.save"].firstMatch
+        XCTAssertTrue(waitForLabel(save, "保存"))
+        chooseLanguage("en", in: app)
+        XCTAssertTrue(waitForLabel(save, "Save"))
+        let done = app.buttons["transfer.done"].firstMatch
+        assertInSheet(done, sheet: window)
+        XCTAssertTrue(done.isHittable)
+        done.click()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 6))
+    }
+
+    func testOpenSubscriptionSheetSurvivesLanguageSwitch() {
+        let app = launch(theme: "dark")
+        let theme = app.buttons["toolbar.theme"].firstMatch
+        if theme.value as? String != "Dark" { theme.click() }
+        XCTAssertTrue(waitForLabel(theme, "Dark"))
+        resize(app.windows["main"].firstMatch, to: CGSize(width: 560, height: 470))
+        app.buttons["bottom.add"].click()
+        let name = app.textFields["subscription.name"].firstMatch
+        let amount = app.textFields["subscription.amount"].firstMatch
+        let draft = "测试 · Annual Research Library"
+        replaceText(name, draft)
+        for (language, done) in [("zh-Hans", "完成"), ("en", "Done")] {
+            chooseLanguage(language, in: app)
+            let sheet = app.sheets.containing(.textField, identifier: "subscription.name").firstMatch
+            let close = sheet.buttons["subscription.done"].firstMatch
+            XCTAssertTrue(waitForLabel(close, done))
+            XCTAssertEqual(name.value as? String, draft)
+            for field in [name, amount, close] { assertInSheet(field, sheet: sheet) }
+            let image = XCTAttachment(screenshot: sheet.screenshot())
+            image.name = "open-subscription-" + language
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        replaceText(amount, "19.95")
+        XCTAssertTrue(waitForLabel(app.descendants(matching: .any)["subscription.autosave"].firstMatch, "Autosaved"))
+        app.buttons["subscription.done"].firstMatch.click()
+        app.buttons["bottom.all"].firstMatch.click()
+        let edit = app.buttons["Edit " + draft].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
+        reveal(edit, in: app, towardsBottom: true)
+        edit.click()
+        chooseLanguage("zh-Hans", in: app)
+        XCTAssertEqual(name.value as? String, draft)
+        XCTAssertEqual(amount.value as? String, "19.95")
+        let done = app.buttons["subscription.done"].firstMatch
+        XCTAssertTrue(waitForLabel(done, "完成"))
+        done.click()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 6))
+    }
+
+    func testOpenPaymentSheetSurvivesLanguageSwitch() {
+        let app = launch(theme: "light", preferredLanguage: "zh-Hans")
+        let theme = app.buttons["toolbar.theme"].firstMatch
+        if theme.value as? String != "浅色" { theme.click() }
+        XCTAssertTrue(waitForLabel(theme, "浅色"))
+        resize(app.windows["main"].firstMatch, to: CGSize(width: 560, height: 470))
+        app.typeKey("p", modifierFlags: [.command, .option])
+        app.buttons["payment.empty.add"].firstMatch.click()
+        let label = app.textFields["payment.label"].firstMatch
+        replaceText(label, "差旅 Travel")
+        for (language, saveTitle) in [("en", "Save"), ("zh-Hans", "保存")] {
+            chooseLanguage(language, in: app)
+            let sheets = app.sheets.containing(.any, identifier: "payment.form.save")
+            let sheet = sheets.element(boundBy: max(sheets.count - 1, 0))
+            let save = sheet.buttons["payment.form.save"].firstMatch
+            XCTAssertTrue(waitForLabel(save, saveTitle))
+            XCTAssertEqual(label.value as? String, "差旅 Travel")
+            for kind in ["bank_card", "wechat_pay", "apple_pay", "gift_card", "paypal", "alipay"] {
+                assertInSheet(sheet.buttons["payment.kind." + kind].firstMatch, sheet: sheet)
+            }
+            let image = XCTAttachment(screenshot: sheet.screenshot())
+            image.name = "open-payment-" + language
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        let save = app.buttons["payment.form.save"].firstMatch
+        save.click()
+        let error = app.descendants(matching: .any)["payment.error.network"].firstMatch
+        XCTAssertTrue(waitForLabel(error, "卡组织"))
+        chooseLanguage("en", in: app)
+        XCTAssertTrue(waitForLabel(error, "card network"))
+        app.buttons["payment.network.VISA"].firstMatch.click()
+        app.buttons["payment.form.save"].firstMatch.click()
+        XCTAssertTrue(app.buttons["payment.form.save"].firstMatch.waitForNonExistence(timeout: 6))
     }
 
     func testLongEnglishSubscriptionKeepsCardActionsReachableInNarrowWindow() {
@@ -559,6 +745,19 @@ final class MacRegressionTests: XCTestCase {
             let result = control("brand." + key)
             XCTAssertTrue(result.waitForExistence(timeout: 10))
             waitForInputIndicator(app)
+            if key == "deepseek" {
+                chooseLanguage("zh-Hans", in: app)
+                XCTAssertEqual(search.value as? String, query)
+                let clear = app.buttons["清空搜索"].firstMatch
+                XCTAssertTrue(clear.waitForExistence(timeout: 6))
+                let pickerSheet = app.sheets.containing(.textField, identifier: "brand.search").allElementsBoundByIndex.last
+                let sheet = try XCTUnwrap(pickerSheet)
+                for control in [search, clear, result] { assertInSheet(control, sheet: sheet) }
+                let image = XCTAttachment(screenshot: sheet.screenshot())
+                image.name = "open-icon-picker-zh-Hans"
+                image.lifetime = .keepAlways
+                add(image)
+            }
             result.click()
             XCTAssertTrue(search.waitForNonExistence(timeout: 6))
             XCTAssertTrue(control("subscription.logo.reset").waitForExistence(timeout: 6))

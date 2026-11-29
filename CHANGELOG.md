@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 · 2026-11-29 · Build 14
+
+- One Mac app now supports English and Simplified Chinese. It follows macOS by default and remembers a manual choice in Settings.
+- The subscription editor, payment controls, calendar and widgets use the selected language. User-entered text and SQL backup formats are preserved.
+
 ## 1.2.0 · 2026-11-29 · Build 13
 
 - English interface for the Mac app, calendar events, payment methods, and desktop widgets. Existing ledger data and SQL backups retain their original text and identifiers.

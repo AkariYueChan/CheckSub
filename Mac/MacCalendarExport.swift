@@ -6,11 +6,15 @@ private enum CalendarExportError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .accessDenied: return "Allow CheckSub full access to Calendar in System Settings → Privacy & Security → Calendars, then try again."
-        case .noDestination: return "Choose a default calendar that allows changes in the Calendar app, then try again."
-        case .busy: return "Events are already being added. Please wait."
-        case .invalidMonth: return "Couldn’t recognize the selected month."
-        case .invalidDate: return "A subscription date is invalid or falls outside the selected month."
+        case .accessDenied:
+            return L10n.text("Allow CheckSub full access to Calendar in System Settings → Privacy & Security → Calendars, then try again.",
+                             "请在系统设置的「隐私与安全性 → 日历」中允许 CheckSub 完全访问日历，然后重试。")
+        case .noDestination:
+            return L10n.text("Choose a default calendar that allows changes in the Calendar app, then try again.",
+                             "请在系统日历中设置一个可写的默认日历，然后重试。")
+        case .busy: return L10n.text("Events are already being added. Please wait.", "正在添加日程，请稍候。")
+        case .invalidMonth: return L10n.text("Couldn’t recognize the selected month.", "无法识别所选月份。")
+        case .invalidDate: return L10n.text("A subscription date is invalid or falls outside the selected month.", "订阅日期无效或不在所选月份内。")
         }
     }
 }
@@ -47,7 +51,7 @@ protocol MonthCalendarDestination: AnyObject {
 private final class SystemCalendarDestination: MonthCalendarDestination {
     private let store = EKEventStore()
     private var calendar: EKCalendar?
-    var name: String { calendar?.title ?? "Calendar" }
+    var name: String { calendar?.title ?? L10n.text("Calendar", "系统日历") }
 
     func existing(in month: DateInterval) async throws -> Set<URL> {
         guard try await store.requestFullAccessToEvents() else {
@@ -73,11 +77,14 @@ private final class SystemCalendarDestination: MonthCalendarDestination {
     func commit() throws { try store.commit() }
 }
 
-actor MonthCalendarExporter {
-    static let shared = MonthCalendarExporter()
-    private var exporting = false
+struct CalendarExportReceipt: Sendable {
+    let month: String
+    let zone: TimeZone
+    var added = 0
+    var skipped = 0
+    var calendarName = ""
 
-    /// "2026-11" becomes "November 2026", always in English.
+    /// "2026-11" becomes "November 2026" or "2026年11月", following the app language rather than the system region.
     private static func monthLabel(_ month: String, zone: TimeZone) -> String {
         let parts = month.split(separator: "-").compactMap { Int($0) }
         var calendar = Calendar(identifier: .gregorian)
@@ -85,17 +92,40 @@ actor MonthCalendarExporter {
         guard parts.count == 2,
               let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: 1, hour: 12)) else { return month }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US")
+        formatter.locale = L10n.language.locale
         formatter.calendar = calendar
         formatter.timeZone = zone
-        formatter.dateFormat = "LLLL yyyy"
+        formatter.dateFormat = L10n.text("LLLL yyyy", "yyyy年M月")
         return formatter.string(from: date)
     }
 
-    func add(_ entries: [SubscriptionCalendarDay], month: String, zone: TimeZone = .current,
-             destination: () -> MonthCalendarDestination = { SystemCalendarDestination() }) async throws -> String {
+    var message: String {
         let label = Self.monthLabel(month, zone: zone)
-        guard !entries.isEmpty else { return "No subscription events to add for \(label)." }
+        if added == 0 && skipped == 0 {
+            return L10n.text("No subscription events to add for \(label).", "\(label)没有需要添加的订阅日程。")
+        }
+        if added == 0 {
+            return L10n.text(skipped == 1 ? "The event for \(label) is already in Calendar."
+                                           : "All \(skipped) events for \(label) are already in Calendar.",
+                             "\(label)的 \(skipped) 条日程已在系统日历中。")
+        }
+        let noun = added == 1 ? "event" : "events"
+        let suffix = L10n.text(skipped > 0 ? ", skipped \(skipped) already there" : "",
+                               skipped > 0 ? "，跳过已有的 \(skipped) 条" : "")
+        return L10n.text("Added \(added) \(noun) for \(label) to “\(calendarName)”\(suffix).",
+                         "\(label)已添加 \(added) 条到「\(calendarName)」\(suffix)。")
+    }
+}
+
+actor MonthCalendarExporter {
+    static let shared = MonthCalendarExporter()
+    private var exporting = false
+
+    func add(_ entries: [SubscriptionCalendarDay], month: String, zone: TimeZone = .current,
+             destination: () -> MonthCalendarDestination = { SystemCalendarDestination() }) async throws -> CalendarExportReceipt {
+        guard !entries.isEmpty else {
+            return CalendarExportReceipt(month: month, zone: zone)
+        }
         guard !exporting else { throw CalendarExportError.busy }
         exporting = true
         defer { exporting = false }
@@ -127,13 +157,6 @@ actor MonthCalendarExporter {
         }
         if added > 0 { try target.commit() }
         let skipped = entries.count - added
-        if added == 0 {
-            return skipped == 1
-                ? "The event for \(label) is already in Calendar."
-                : "All \(skipped) events for \(label) are already in Calendar."
-        }
-        let noun = added == 1 ? "event" : "events"
-        let suffix = skipped > 0 ? ", skipped \(skipped) already there" : ""
-        return "Added \(added) \(noun) for \(label) to “\(target.name)”\(suffix)."
+        return CalendarExportReceipt(month: month, zone: zone, added: added, skipped: skipped, calendarName: target.name)
     }
 }

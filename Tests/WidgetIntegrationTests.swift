@@ -5,6 +5,7 @@ import WidgetKit
 import XCTest
 
 final class WidgetIntegrationTests: XCTestCase {
+    private let english = WidgetText(language: .english)
     private func instant(_ iso: String) throws -> Date {
         try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
     }
@@ -18,7 +19,7 @@ final class WidgetIntegrationTests: XCTestCase {
             let provider = UpcomingProvider(clock: { date }, readRules: {
                 reads += 1
                 return [WidgetRule(id: 1, name: name, cycle: "custom_days", renewal_date: "2028-02-01", interval_days: 1)]
-            }, timeZone: zone)
+            }, timeZone: zone, readLanguage: { .english })
             let expectedDate = zoneID == "Pacific/Kiritimati" ? "2028-03-01" : "2028-02-29"
             for entry in [provider.sample(), provider.snapshot(preview: true)] + provider.timeline(preview: true).entries {
                 XCTAssertEqual(entry.source, .sample)
@@ -42,7 +43,7 @@ final class WidgetIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let date = try instant("2028-02-28T12:00:00Z")
         func read() -> UpcomingEntry {
-            UpcomingProvider(clock: { date }, readRules: { WidgetSnapshot.read(in: dir) }, timeZone: .gmt).snapshot(preview: false)
+            UpcomingProvider(clock: { date }, readRules: { WidgetSnapshot.read(in: dir) }, timeZone: .gmt, readLanguage: { .english }).snapshot(preview: false)
         }
         XCTAssertNil(read().events)
         _ = try WidgetSnapshot.write([], in: dir)
@@ -65,7 +66,7 @@ final class WidgetIntegrationTests: XCTestCase {
         let start = try instant("2027-12-31T15:59:00Z")
         let rules = [WidgetRule(id: 1, name: "Today", cycle: "monthly", renewal_date: "2027-12-31", end_date: "2027-12-31"),
                      WidgetRule(id: 2, name: "Tomorrow", cycle: "monthly", renewal_date: "2028-01-01")]
-        let timeline = UpcomingProvider(clock: { start }, readRules: { rules }, timeZone: zone).timeline(preview: false)
+        let timeline = UpcomingProvider(clock: { start }, readRules: { rules }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
         XCTAssertEqual(timeline.policy, .atEnd)
         XCTAssertEqual(timeline.entries.map(\.date), [start, try instant("2027-12-31T16:00:00Z")])
         XCTAssertEqual(timeline.entries.map { $0.events?.map(\.name) }, [["Today"], ["Tomorrow"]])
@@ -77,7 +78,7 @@ final class WidgetIntegrationTests: XCTestCase {
         for (iso, hours, end) in [("2026-03-08T08:00:00Z", 23, "2026-04-01"),
                                   ("2026-11-01T07:00:00Z", 25, "2026-12-01")] {
             let start = try instant(iso)
-            let timeline = UpcomingProvider(clock: { start }, readRules: { nil }, timeZone: zone).timeline(preview: false)
+            let timeline = UpcomingProvider(clock: { start }, readRules: { nil }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
             XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(30 * 60)))
             let entries = timeline.entries
             let first = try XCTUnwrap(entries.first)
@@ -96,7 +97,7 @@ final class WidgetIntegrationTests: XCTestCase {
     func testTimelineAfterSkippedMidnightResetsAtMidnightTheFollowingDay() throws {
         let start = try instant("2026-03-07T20:00:00Z")
         let zone = try XCTUnwrap(TimeZone(identifier: "America/Havana"))
-        let timeline = UpcomingProvider(clock: { start }, readRules: { [] }, timeZone: zone).timeline(preview: false)
+        let timeline = UpcomingProvider(clock: { start }, readRules: { [] }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
         XCTAssertEqual(Array(timeline.entries.prefix(3).map(\.date)),
                        [start, try instant("2026-03-08T05:00:00Z"), try instant("2026-03-09T04:00:00Z")])
     }
@@ -104,7 +105,7 @@ final class WidgetIntegrationTests: XCTestCase {
     @MainActor
     private func render(_ entry: UpcomingEntry, family: WidgetFamily, scheme: ColorScheme,
                         fullColor: Bool, label: String, size customSize: CGSize? = nil,
-                        missingMessage: String = UpcomingCopy.notSynced()) throws -> CGImage {
+                        missingMessage: String? = nil) throws -> CGImage {
         let size = customSize ?? CGSize(width: 344, height: family == .systemLarge ? 344 : 164)
         let view = UpcomingContent(entry: entry, family: family, fullColor: fullColor, missingMessage: missingMessage)
             .environment(\.locale, Locale(identifier: "en_US"))
@@ -135,9 +136,9 @@ final class WidgetIntegrationTests: XCTestCase {
         return result
     }
 
-    private func recognizedLines(_ image: CGImage) throws -> [(text: String, box: CGRect)] {
+    private func recognizedLines(_ image: CGImage, languages: [String] = ["en-US"]) throws -> [(text: String, box: CGRect)] {
         let request = VNRecognizeTextRequest()
-        request.recognitionLanguages = ["en-US"]
+        request.recognitionLanguages = languages
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: image).perform([request])
@@ -162,7 +163,7 @@ final class WidgetIntegrationTests: XCTestCase {
             return WidgetRule(id: index + 1, name: pair.0, cycle: "monthly", renewal_date: day,
                               end_date: index % 4 <= 1 ? day : nil, prepaid: index % 4 == 1)
         }
-        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt)
+        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt, language: .english)
         let layouts: [(WidgetFamily, CGSize)] = [(.systemMedium, .init(width: 344, height: 164)),
                                                   (.systemMedium, .init(width: 364, height: 170)),
                                                   (.systemLarge, .init(width: 344, height: 344)),
@@ -226,7 +227,7 @@ final class WidgetIntegrationTests: XCTestCase {
         let rules = names.enumerated().map { index, name in
             WidgetRule(id: index, name: name, cycle: "monthly", renewal_date: "2027-06-10")
         }
-        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt)
+        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt, language: .english)
         for family in [WidgetFamily.systemMedium, .systemLarge] {
             for scheme in [ColorScheme.light, .dark] {
                 for fullColor in [true, false] {
@@ -267,7 +268,7 @@ final class WidgetIntegrationTests: XCTestCase {
         let provider = UpcomingProvider(clock: { date }, readRules: {
             XCTFail("The gallery must never read the live ledger.")
             return nil
-        }, timeZone: .gmt)
+        }, timeZone: .gmt, readLanguage: { .english })
         let entry = provider.snapshot(preview: true)
         for family in [WidgetFamily.systemMedium, .systemLarge] {
             for scheme in [ColorScheme.light, .dark] {
@@ -284,18 +285,18 @@ final class WidgetIntegrationTests: XCTestCase {
             text.unicodeScalars.contains { (0x2E80...0x9FFF).contains($0.value) || (0xFF00...0xFFEF).contains($0.value) }
         }
         let date = try instant("2027-06-10T12:00:00Z")
-        let entry = UpcomingProvider(clock: { date }, readRules: { nil }, timeZone: .gmt).sample()
+        let entry = UpcomingProvider(clock: { date }, readRules: { nil }, timeZone: .gmt, readLanguage: { .english }).sample()
         let events = try XCTUnwrap(entry.events)
         XCTAssertEqual(events.count, 7)
         XCTAssertTrue(events.allSatisfy { !hasHan($0.name) }, events.map(\.name).joined(separator: " | "))
         XCTAssertTrue(events.contains { $0.renews && $0.ends }, "samples show the same-day charge and expiry row")
         XCTAssertTrue(events.contains { $0.ends && !$0.renews }, "samples show an expiry-only row")
-        let copy = [Upcoming.emptyText, Upcoming.title(month: 6), UpcomingCopy.notSynced(downloads: false),
-                    UpcomingCopy.notSynced(downloads: true)]
-            + events.map { Upcoming.spokenEvent($0, today: entry.today) }
+        let copy = [english.emptyText, english.title(month: 6), english.notSynced(downloads: false),
+                    english.notSynced(downloads: true)]
+            + events.map { english.spokenEvent($0, today: entry.today) }
         XCTAssertTrue(copy.allSatisfy { !hasHan($0) }, copy.joined(separator: " | "))
-        XCTAssertEqual(UpcomingCopy.notSynced(downloads: false), "Open CheckSub to load your subscriptions")
-        XCTAssertEqual(UpcomingCopy.notSynced(downloads: true), "Check sharing in CheckSub: Ledger → Desktop Widget")
+        XCTAssertEqual(english.notSynced(downloads: false), "Open CheckSub to load your subscriptions")
+        XCTAssertEqual(english.notSynced(downloads: true), "Check sharing in CheckSub: Ledger → Desktop Widget")
     }
 
     @MainActor
@@ -303,7 +304,7 @@ final class WidgetIntegrationTests: XCTestCase {
         let date = try instant("2027-09-10T12:00:00Z")
         let name = "An extraordinarily long subscription name that cannot fit in a compact widget"
         let rules = [WidgetRule(id: 1, name: name, cycle: "monthly", renewal_date: "2027-09-10")]
-        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt)
+        let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt, language: .english)
         for family in [WidgetFamily.systemMedium, .systemLarge] {
             for width in [320.0, 344.0] {
                 let size = CGSize(width: width, height: family == .systemLarge ? 344 : 164)
@@ -319,6 +320,64 @@ final class WidgetIntegrationTests: XCTestCase {
                 } else {
                     XCTAssertTrue(words.contains("chargesandexpirations"), words)
                     XCTAssertTrue(words.contains("1total"), words)
+                }
+            }
+        }
+    }
+
+    func testAColdWidgetReadsTheCurrentLanguageEvenWithoutCalendarSharing() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let date = try instant("2027-09-10T12:00:00Z")
+        func provider() -> UpcomingProvider {
+            UpcomingProvider(clock: { date }, readRules: { WidgetSnapshot.read(in: folder) }, timeZone: .gmt,
+                             readLanguage: { WidgetSnapshot.language(in: folder) })
+        }
+        try WidgetSnapshot.setLanguage(.chinese, in: folder)
+        let missing = provider().snapshot(preview: false)
+        XCTAssertEqual(missing.language, .chinese)
+        XCTAssertNil(missing.events)
+        XCTAssertTrue(missing.copy.notSynced(downloads: true).contains("桌面小组件"))
+        XCTAssertEqual(provider().sample().events?.first?.name, "视频会员")
+        XCTAssertTrue(try WidgetSnapshot.write([WidgetRule(id: 4, name: "My 云盘", cycle: "monthly", renewal_date: "2027-09-10")], in: folder))
+        let olderEntries = provider().timeline(preview: false).entries
+        try WidgetSnapshot.setLanguage(.english, in: folder)
+        let refreshedEntries = provider().timeline(preview: false).entries
+        XCTAssertTrue(olderEntries.allSatisfy { $0.copy.chargeWord == "即将扣费" })
+        XCTAssertTrue(refreshedEntries.allSatisfy { $0.copy.chargeWord == "Charges due" })
+        XCTAssertEqual(olderEntries.first?.events, refreshedEntries.first?.events)
+        XCTAssertEqual(refreshedEntries.first?.events?.first?.name, "My 云盘")
+        try WidgetSnapshot.setLanguage(.system, in: folder)
+        let systemEntry = provider().snapshot(preview: false)
+        XCTAssertEqual(systemEntry.language, .system)
+        XCTAssertEqual(systemEntry.copy.language, LedgerLanguage.system.resolved())
+    }
+
+    @MainActor
+    func testBilingualLabelsFitInCompactWidgetsInBothAppearances() throws {
+        let date = try instant("2027-09-10T12:00:00Z")
+        let rules = (0..<20).map { index in
+            let day = "2027-09-" + String(10 + index / 2)
+            return WidgetRule(id: index + 1, name: "ALPHA 云端订阅 Library with a very long title " + String(index),
+                              cycle: "monthly", renewal_date: day, end_date: day)
+        }
+        for language in [LedgerLanguage.chinese, .english] {
+            let entry = UpcomingProvider.live(at: date, rules: rules, timeZone: .gmt, language: language)
+            for family in [WidgetFamily.systemMedium, .systemLarge] {
+                let size = CGSize(width: 320, height: family == .systemLarge ? 344 : 164)
+                for scheme in [ColorScheme.light, .dark] {
+                    let label = "compact-\(family)-\(language.rawValue)-\(scheme)"
+                    let image = try render(entry, family: family, scheme: scheme, fullColor: true, label: label, size: size)
+                    let lines = try recognizedLines(image, languages: language == .chinese ? ["zh-Hans", "en-US"] : ["en-US"])
+                    let words = lines.map(\.text).joined()
+                    let expected = language == .chinese ? ["扣费", "到期", "还有"] : ["charges", "expir", "more"]
+                    for word in expected { XCTAssertTrue(words.contains(word), "\(label) · \(words)") }
+                    // The title can truncate; header, day groups and counts need to stay inside the content margins.
+                    for line in lines {
+                        XCTAssertGreaterThan(line.box.minX, 0.015, label)
+                        XCTAssertLessThan(line.box.maxX, 0.99, label)
+                        XCTAssertGreaterThan(line.box.minY, 0.008, label)
+                    }
                 }
             }
         }
@@ -341,13 +400,13 @@ final class WidgetIntegrationTests: XCTestCase {
     func testEmptyAndMissingUseDifferentNotices() throws {
         let date = try instant("2027-06-10T12:00:00Z")
         for family in [WidgetFamily.systemMedium, .systemLarge] {
-            let empty = UpcomingProvider.live(at: date, rules: [])
-            let missing = UpcomingProvider.live(at: date, rules: nil)
+            let empty = UpcomingProvider.live(at: date, rules: [], language: .english)
+            let missing = UpcomingProvider.live(at: date, rules: nil, language: .english)
             let words = try visibleText(render(empty, family: family, scheme: .light, fullColor: false, label: "\(family)-empty"))
-            XCTAssertTrue(words.contains(Upcoming.emptyText.lowercased().filter { !$0.isWhitespace }), words)
+            XCTAssertTrue(words.contains(english.emptyText.lowercased().filter { !$0.isWhitespace }), words)
             XCTAssertFalse(words.contains("next7days") || words.contains("more"), words)
             for downloads in [false, true] {
-                let message = UpcomingCopy.notSynced(downloads: downloads)
+                let message = english.notSynced(downloads: downloads)
                 let info = try visibleText(render(missing, family: family, scheme: .dark, fullColor: false,
                                                   label: "\(family)-unsynced-\(downloads)", missingMessage: message))
                 XCTAssertTrue(info.contains("checksub"), info)

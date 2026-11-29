@@ -18,19 +18,28 @@ struct CheckSubApp: App {
             MacRootView()
                 .environmentObject(store)
                 .tint(.brand)
-                .macEnglish()
+                .macLocalized(store.language)
                 .background { MacWindowAppearance(scheme: preferredScheme).frame(width: 0, height: 0) }
         }
         .defaultSize(width: 1200, height: 820)
         .windowToolbarStyle(.unified(showsTitle: false))
         .windowResizability(.contentMinSize)
-        .commands { MacLedgerCommands() }
+        .commands { MacLedgerCommands(store: store) }
+
+        Settings {
+            MacSettingsView()
+                .environmentObject(store)
+                .tint(.brand)
+                .macLocalized(store.language)
+                .background { MacWindowAppearance(scheme: preferredScheme).frame(width: 0, height: 0) }
+        }
         #else
         WindowGroup {
             RootView()
                 .environmentObject(store)
                 .tint(.brand)
                 .preferredColorScheme(preferredScheme)
+                .environment(\.locale, store.language.locale)
         }
         #endif
     }
@@ -72,9 +81,9 @@ struct LedgerLifecycle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Action Not Completed", isPresented: issueShown) {
-                Button("OK", role: .cancel) {}
-                Button("Retry") { Task { await store.refresh() } }
+            .alert(L10n.text("Action Not Completed", "操作未完成"), isPresented: issueShown) {
+                Button(L10n.text("OK", "好"), role: .cancel) {}
+                Button(L10n.text("Retry", "重试")) { Task { await store.refresh() } }
             } message: {
                 Text(store.issue ?? "")
             }
@@ -104,12 +113,12 @@ struct StartFailureView: View {
             Image(systemName: "calendar.badge.exclamationmark")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            Text("Couldn’t Open the Ledger").font(.headline)
+            Text(L10n.text("Couldn’t Open the Ledger", "无法打开账本")).font(.headline)
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Retry", action: onRetry)
+            Button(L10n.text("Retry", "重试"), action: onRetry)
                 .buttonStyle(.glassProminent)
                 .padding(.top, 4)
         }
@@ -198,8 +207,8 @@ private struct BottomBar: View {
             GlassEffectContainer(spacing: 8) {
                 ZStack {
                     HStack(spacing: 0) {
-                        tabButton(.overview, "Overview", "calendar")
-                        tabButton(.all, "All Subscriptions", "square.grid.2x2")
+                        tabButton(.overview, L10n.text("Overview", "纵览"), "calendar")
+                        tabButton(.all, L10n.text("All Subscriptions", "全部"), "square.grid.2x2")
                     }
                     .padding(4)
                     .frame(width: width, height: diameter)
@@ -215,8 +224,8 @@ private struct BottomBar: View {
                         .buttonStyle(.plain)
                         .glassEffect(.regular.interactive(), in: .circle)
                         .disabled(!canAdd)
-                        .accessibilityLabel("Add Subscription")
-                        .accessibilityHint(canAdd ? "" : "The sample ledger is read-only")
+                        .accessibilityLabel(L10n.text("Add Subscription", "新增订阅"))
+                        .accessibilityHint(canAdd ? "" : L10n.text("The sample ledger is read-only", "示例账本为只读"))
                         .accessibilityIdentifier("bottom.add")
                     }
                     .padding(.horizontal, inset)

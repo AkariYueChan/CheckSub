@@ -3,6 +3,7 @@ import Foundation
 
 @main
 enum WidgetRulesTests {
+    static let english = WidgetText(language: .english)
     static var failures = 0
     static var checks = 0
 
@@ -39,6 +40,7 @@ enum WidgetRulesTests {
         try snapshotPrivacy()
         folderNames()
         try removeOnlyOurs()
+        try widgetLanguagePreference()
         try symlinkedChildren()
         print(failures == 0 ? "OK (\(checks) checks)" : "\(failures) failure(s)")
         exit(failures == 0 ? 0 : 1)
@@ -47,8 +49,8 @@ enum WidgetRulesTests {
     static func weekdays() {
         let expected = [("1970-01-01", 4), ("2000-01-01", 6), ("2024-02-29", 4), ("2026-11-27", 5), ("2026-11-29", 0)]
         for (day, weekday) in expected { check(d(day).weekday == weekday, "weekday of " + day) }
-        check(Upcoming.weekdayLabel(d("2026-11-29")) == "Sun" && Upcoming.weekdayLabel(d("2026-11-28")) == "Sat", "weekday labels")
-        check(Upcoming.groupTitle(d("2026-12-01")) == "Tue, Dec 1", "group title")
+        check(english.weekdayLabel(d("2026-11-29")) == "Sun" && english.weekdayLabel(d("2026-11-28")) == "Sat", "weekday labels")
+        check(english.groupTitle(d("2026-12-01")) == "Tue, Dec 1", "group title")
     }
 
     static func wording() {
@@ -56,25 +58,25 @@ enum WidgetRulesTests {
         let expiry = event(2, "2026-11-27", renews: false, ends: true)
         let both = event(3, "2026-11-27", ends: true)
         let today = d("2026-11-27")
-        check(Upcoming.kindLabel(charge) == "Charges due" && Upcoming.kindLabel(expiry) == "Expiring", "single kinds")
-        check(Upcoming.kindLabel(both) == "Charges due · Expiring", "same-day label")
-        check(Upcoming.spokenKind(both) == "Charges due and expiring the same day", "same-day spoken form")
-        check(Upcoming.spokenKind(charge) == "Charges due" && Upcoming.spokenKind(expiry) == "Expiring", "spoken single kinds")
-        check(Upcoming.title(month: 11) == "November charges and expirations", "title")
-        check(Upcoming.emptyText == "No charges due or expirations this month", "empty text")
-        check(Upcoming.spokenEvent(charge, today: today) == "S1, Charges due, November 27, today", "spoken row")
-        check(Upcoming.spokenEvent(event(9, "2026-11-29", renews: false, ends: true), today: today) == "S9, Expiring, November 29, in 2 days", "spoken expiry")
+        check(english.kindLabel(charge) == "Charges due" && english.kindLabel(expiry) == "Expiring", "single kinds")
+        check(english.kindLabel(both) == "Charges due · Expiring", "same-day label")
+        check(english.spokenKind(both) == "Charges due and expiring the same day", "same-day spoken form")
+        check(english.spokenKind(charge) == "Charges due" && english.spokenKind(expiry) == "Expiring", "spoken single kinds")
+        check(english.title(month: 11) == "November charges and expirations", "title")
+        check(english.emptyText == "No charges due or expirations this month", "empty text")
+        check(english.spokenEvent(charge, today: today) == "S1, Charges due, November 27, today", "spoken row")
+        check(english.spokenEvent(event(9, "2026-11-29", renews: false, ends: true), today: today) == "S9, Expiring, November 29, in 2 days", "spoken expiry")
         check(Upcoming.nearest([event(4, "2026-11-30"), event(6, "2026-11-28"), event(5, "2026-11-28")])?.subscriptionID == 5, "nearest: date, name, id")
         check(Upcoming.nearest([]) == nil, "no nearest")
-        check(Upcoming.spokenHeader(month: 11, events: nil, today: today) == "November charges and expirations", "status: not synced")
-        check(Upcoming.spokenHeader(month: 11, events: [], today: today) == "November charges and expirations", "status: empty")
-        check(Upcoming.spokenHeader(month: 11, events: [both, charge], today: today, hidden: 1)
+        check(english.spokenHeader(month: 11, events: nil, today: today) == "November charges and expirations", "status: not synced")
+        check(english.spokenHeader(month: 11, events: [], today: today) == "November charges and expirations", "status: empty")
+        check(english.spokenHeader(month: 11, events: [both, charge], today: today, hidden: 1)
               == "November charges and expirations, 2 items, Nearest: S1, Charges due, November 27, today, 1 more not shown", "header: nearest and hidden")
         // Prepaid rules only expire, and the same-day merge keeps both words.
         let events = Upcoming.events(for: [rule(1, "monthly", "2026-01-30", end: "2026-11-30"),
                                            rule(2, "monthly", "2026-11-01", end: "2026-11-29", prepaid: true)], today: d("2026-11-27"))
-        check(events.map { Upcoming.kindLabel($0) } == ["Expiring", "Charges due · Expiring"], "labels from rules")
-        check(events.allSatisfy { ["Charges due", "Expiring", "Charges due · Expiring"].contains(Upcoming.kindLabel($0)) }, "every label uses the English kind words")
+        check(events.map { english.kindLabel($0) } == ["Expiring", "Charges due · Expiring"], "labels from rules")
+        check(events.allSatisfy { ["Charges due", "Expiring", "Charges due · Expiring"].contains(english.kindLabel($0)) }, "every label uses the English kind words")
     }
 
     static func hasHan(_ text: String) -> Bool {
@@ -86,30 +88,30 @@ enum WidgetRulesTests {
         let today = d("2026-11-27")
         let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
         for (index, name) in months.enumerated() {
-            check(Upcoming.monthName(index + 1) == name, "month name " + name)
-            check(Upcoming.shortMonthName(index + 1) == String(name.prefix(3)), "short month name " + name)
-            check(Upcoming.title(month: index + 1) == name + " charges and expirations", "title for " + name)
+            check(english.monthName(index + 1) == name, "month name " + name)
+            check(english.shortMonthName(index + 1) == String(name.prefix(3)), "short month name " + name)
+            check(english.title(month: index + 1) == name + " charges and expirations", "title for " + name)
         }
-        check(Upcoming.monthName(0) == "" && Upcoming.monthName(13) == "" && Upcoming.shortMonthName(0) == "", "month out of range")
-        check(Upcoming.relative(-3) == "Today" && Upcoming.relative(0) == "Today" && Upcoming.relative(1) == "Tomorrow", "relative: today and tomorrow")
-        check(Upcoming.relative(2) == "In 2 days" && Upcoming.relative(30) == "In 30 days", "relative: later days are plural")
-        check(Upcoming.itemCount(0) == "0 items" && Upcoming.itemCount(1) == "1 item" && Upcoming.itemCount(2) == "2 items" && Upcoming.itemCount(11) == "11 items", "item plurals")
-        check(Upcoming.moreCount(1) == "1 more" && Upcoming.moreCount(12) == "12 more", "more count")
-        check(Upcoming.dateLabel(d("2028-02-29")) == "Feb 29" && Upcoming.dateLabel(d("2026-12-01")) == "Dec 1", "short dates have no zero padding")
-        check(Upcoming.spokenDate(d("2026-09-05")) == "September 5", "spoken date")
-        let week = (0..<7).map { Upcoming.weekdayLabel(d("2026-11-29").adding(days: $0)!) }
+        check(english.monthName(0) == "" && english.monthName(13) == "" && english.shortMonthName(0) == "", "month out of range")
+        check(english.relative(-3) == "Today" && english.relative(0) == "Today" && english.relative(1) == "Tomorrow", "relative: today and tomorrow")
+        check(english.relative(2) == "In 2 days" && english.relative(30) == "In 30 days", "relative: later days are plural")
+        check(english.itemCount(0) == "0 items" && english.itemCount(1) == "1 item" && english.itemCount(2) == "2 items" && english.itemCount(11) == "11 items", "item plurals")
+        check(english.moreCount(1) == "1 more" && english.moreCount(12) == "12 more", "more count")
+        check(english.dateLabel(d("2028-02-29")) == "Feb 29" && english.dateLabel(d("2026-12-01")) == "Dec 1", "short dates have no zero padding")
+        check(english.spokenDate(d("2026-09-05")) == "September 5", "spoken date")
+        let week = (0..<7).map { english.weekdayLabel(d("2026-11-29").adding(days: $0)!) }
         check(week == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "weekday labels run Sunday to Saturday")
         let one = event(1, "2026-11-27")
-        check(Upcoming.spokenHeader(month: 11, events: [one], today: today) == "November charges and expirations, 1 item, Nearest: S1, Charges due, November 27, today", "header: singular")
-        check(Upcoming.spokenHeader(month: 11, events: [one, event(2, "2026-11-28")], today: today, hidden: 2)
+        check(english.spokenHeader(month: 11, events: [one], today: today) == "November charges and expirations, 1 item, Nearest: S1, Charges due, November 27, today", "header: singular")
+        check(english.spokenHeader(month: 11, events: [one, event(2, "2026-11-28")], today: today, hidden: 2)
               == "November charges and expirations, 2 items, Nearest: S1, Charges due, November 27, today, 2 more not shown", "header: plural")
         let long = UpcomingEvent(subscriptionID: 7, name: String(repeating: "Very long name ", count: 6) + "End", date: d("2026-11-30"), renews: true, ends: true)
-        check(Upcoming.spokenEvent(long, today: today) == long.name + ", Charges due and expiring the same day, November 30, in 3 days", "long names are spoken in full")
+        check(english.spokenEvent(long, today: today) == long.name + ", Charges due and expiring the same day, November 30, in 3 days", "long names are spoken in full")
         let personal = UpcomingEvent(subscriptionID: 8, name: "视频会员 Café", date: d("2026-11-28"), renews: true, ends: false)
-        check(Upcoming.spokenEvent(personal, today: today) == "视频会员 Café, Charges due, November 28, tomorrow", "personal names are kept as written")
-        let wording = [Upcoming.chargeWord, Upcoming.expiryWord, Upcoming.emptyText, Upcoming.title(month: 11), Upcoming.relative(2),
-                       Upcoming.itemCount(3), Upcoming.moreCount(3), Upcoming.groupTitle(today),
-                       Upcoming.spokenEvent(one, today: today), Upcoming.spokenHeader(month: 11, events: [one], today: today, hidden: 1)] + week
+        check(english.spokenEvent(personal, today: today) == "视频会员 Café, Charges due, November 28, tomorrow", "personal names are kept as written")
+        let wording = [english.chargeWord, english.expiryWord, english.emptyText, english.title(month: 11), english.relative(2),
+                       english.itemCount(3), english.moreCount(3), english.groupTitle(today),
+                       english.spokenEvent(one, today: today), english.spokenHeader(month: 11, events: [one], today: today, hidden: 1)] + week
         check(wording.allSatisfy { !hasHan($0) }, "no Chinese wording remains")
     }
 
@@ -122,8 +124,8 @@ enum WidgetRulesTests {
         let groups = Upcoming.groups(events)
         check(groups.map { $0.date.iso } == ["2026-11-21", "2026-11-28", "2026-11-30"], "one group per day, earliest first")
         check(groups.map { ids($0.events) } == [[5], [1, 2, 4], [3]], "same-day order: name then id")
-        check(groups[1].events.map { Upcoming.kindLabel($0) } == ["Charges due", "Charges due", "Expiring"], "prepaid is expiry only")
-        check(groups[2].events.count == 1 && Upcoming.kindLabel(groups[2].events[0]) == "Charges due · Expiring", "same-day charge and expiry is one row")
+        check(groups[1].events.map { english.kindLabel($0) } == ["Charges due", "Charges due", "Expiring"], "prepaid is expiry only")
+        check(groups[2].events.count == 1 && english.kindLabel(groups[2].events[0]) == "Charges due · Expiring", "same-day charge and expiry is one row")
         check(!flat(groups).contains(6), "passed this month is dropped")
         check(Upcoming.summary(events, today: d("2026-11-20")) == UpcomingSummary(total: 5, renewals: 4, expiries: 2, soon: 1),
               "merged row counts once in total, in both kinds")
@@ -238,6 +240,50 @@ enum WidgetRulesTests {
         try Data(#"{"version":99,"rules":[]}"#.utf8).write(to: file)
         check(try WidgetSnapshot.removeSnapshot(in: folder), "a newer-version snapshot of ours is removed")
         check(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["notes.txt"], "folder kept")
+    }
+
+    static func widgetLanguagePreference() throws {
+        check(LedgerLanguage.system.resolved(preferredLanguages: ["de", "zh-Hant-TW", "en"]) == .chinese,
+              "first supported system language is used")
+        check(LedgerLanguage.system.resolved(preferredLanguages: ["en-GB", "zh"]) == .english, "English first")
+        check(LedgerLanguage.system.resolved(preferredLanguages: ["fr"]) == .english, "English fallback")
+        check(LedgerLanguage.chinese.resolved(preferredLanguages: ["en"]) == .chinese, "manual override")
+
+        let chinese = WidgetText(language: .chinese)
+        check(chinese.title(month: 11) == "11月扣费与到期", "Chinese widget month heading")
+        check(chinese.chargeWord == "即将扣费" && chinese.expiryWord == "即将到期", "Chinese status legend")
+        check(chinese.totalCount(2) == "共 2 项" && chinese.moreCount(1) == "还有 1 项", "Chinese counts")
+        check(chinese.soonTitle == "7 天内事项", "Chinese seven-day summary")
+        check(chinese.dayColumn(d("2026-11-28"), today: d("2026-11-25")) == "28日", "Chinese short day")
+        check(chinese.spokenKind(event(1, "2026-11-28", ends: true)) == "即将扣费，同日即将到期", "Chinese combined event")
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(WidgetSnapshot.languageFileName)
+        check(WidgetSnapshot.language(in: folder) == .system, "first widget launch follows the system")
+        check(try !WidgetSnapshot.setLanguage(.system, in: folder), "system default is already active")
+        check(!fm.fileExists(atPath: folder.path), "first launch creates no folder")
+        check(try WidgetSnapshot.setLanguage(.chinese, in: folder), "save Chinese for a cold widget")
+        check(try !WidgetSnapshot.setLanguage(.chinese, in: folder), "same selection is idempotent")
+        check(try String(contentsOf: file, encoding: .utf8) == "zh-Hans", "language file contains only the code")
+        try Data("zh-Hans\n".utf8).write(to: file)
+        check(WidgetSnapshot.language(in: folder) == .chinese, "a trailing newline still resolves the preference")
+        check(WidgetSnapshot.language(in: folder) == .chinese && WidgetSnapshot.read(in: folder) == nil,
+              "widget can choose Chinese without sharing a schedule")
+        let sample = [rule(1, "monthly", "2026-11-28")]
+        _ = try WidgetSnapshot.write(sample, in: folder)
+        check(try WidgetSnapshot.setLanguage(.english, in: folder), "widget can switch back to English")
+        check(WidgetSnapshot.read(in: folder) == sample, "language switch preserves the calendar")
+        _ = try WidgetSnapshot.removeSnapshot(in: folder)
+        check(WidgetSnapshot.language(in: folder) == .english, "withdrawing sharing preserves the language")
+        check(try WidgetSnapshot.setLanguage(.system, in: folder), "system setting removes the override")
+        check(!fm.fileExists(atPath: file.path), "no stale language marker after reset")
+        try fm.createDirectory(at: file, withIntermediateDirectories: false)
+        do {
+            _ = try WidgetSnapshot.setLanguage(.system, in: folder)
+            check(false, "refuse a directory at the marker path")
+        } catch WidgetSnapshot.Failure.unsafeItem {}
+        check(fm.fileExists(atPath: file.path), "unrelated items are preserved")
     }
 
     static func symlinkedChildren() throws {

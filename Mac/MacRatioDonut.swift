@@ -50,7 +50,7 @@ enum MacRatio {
         return ordered.enumerated().map { rank, entry in
             MacRatioItem(
                 id: rank,
-                name: entry.share.category.isEmpty ? "Uncategorized" : entry.share.category,
+                name: entry.share.category.isEmpty ? L10n.text("Uncategorized", "未分类") : entry.share.category,
                 amount: Fmt.amount(entry.share.amount, currency, currencies),
                 percent: percentText(entry.share.percent, fraction: entry.fraction, shared: ordered.count > 1),
                 fraction: entry.fraction,
@@ -126,8 +126,8 @@ struct MacRatioLayout: Equatable {
 
     /// 读屏用同一个数字：大于、小于符号读成文字。
     private static func spokenText(_ shown: String) -> String {
-        if shown.hasPrefix(">") { return "above " + String(shown.dropFirst()) }
-        if shown.hasPrefix("<") { return "below " + String(shown.dropFirst()) }
+        if shown.hasPrefix(">") { return L10n.text("above ", "高于 ") + String(shown.dropFirst()) }
+        if shown.hasPrefix("<") { return L10n.text("below ", "低于 ") + String(shown.dropFirst()) }
         return shown
     }
 
@@ -165,7 +165,7 @@ struct MacRatioLayout: Equatable {
             let first = items[0].fraction
             let equal = items.allSatisfy { abs($0.fraction - first) < 1e-9 }
             if equal {
-                restTitle = "All equal"
+                restTitle = L10n.text("All equal", "各类相同")
                 restValue = items[0].percent
             } else if let top = items.max(by: { $0.fraction < $1.fraction }) {
                 restTitle = top.name
@@ -193,7 +193,11 @@ struct MacRatioDonut: View {
     private let visibleRows = 7
     private let percentWidth: CGFloat = 72
 
+    /// Read so the chart and its legend are rebuilt when the interface language changes.
+    @Environment(\.locale) private var locale
+
     var body: some View {
+        let _ = locale
         let layout = MacRatioLayout.build(items: items, diameter: diameter, ring: ring)
         let empty = layout.entries.isEmpty
         let side: CGFloat = empty ? 104 : diameter
@@ -207,16 +211,16 @@ struct MacRatioDonut: View {
         .onChange(of: currency) { _, _ in hover.set(nil) }
         .onDisappear { hover.set(nil) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Category share, " + currency)
+        .accessibilityLabel(L10n.text("Category share, ", "分类占比，") + currency)
         .accessibilityIdentifier("overview.shareChart")
     }
 
     private func header(_ layout: MacRatioLayout) -> some View {
         HStack(spacing: 10) {
             Color.clear.frame(width: 10, height: 1)
-            Text("Category").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Amount · " + currency).minimumScaleFactor(0.8).frame(width: layout.amountWidth, alignment: .trailing)
-            Text("Share").frame(width: percentWidth, alignment: .trailing)
+            Text(L10n.text("Category", "分类")).frame(maxWidth: .infinity, alignment: .leading)
+            Text(L10n.text("Amount · ", "金额 · ") + currency).minimumScaleFactor(0.8).frame(width: layout.amountWidth, alignment: .trailing)
+            Text(L10n.text("Share", "占比")).frame(width: percentWidth, alignment: .trailing)
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(Color.white.opacity(0.72))
@@ -261,6 +265,7 @@ struct MacRatioRing: View {
     let ring: CGFloat
 
     var body: some View {
+        let _ = locale
         ZStack {
             MacRatioRingCanvas(layout: layout, hover: hover, ring: ring)
                 .accessibilityHidden(true)
@@ -292,10 +297,13 @@ struct MacRatioRing: View {
         return found?.id ?? layout.entries.last?.id
     }
 
+    /// Read so the empty-state text follows the interface language.
+    @Environment(\.locale) private var locale
+
     /// 空态文字保留为带读屏 id 的单行文字；非空时中心文字由 Canvas 内部绘制，这里不再创建视图。
     @ViewBuilder private var center: some View {
         if layout.entries.isEmpty {
-            Text("No category data")
+            Text(L10n.text("No category data", "暂无占比"))
                 .font(.system(size: 13))
                 .foregroundStyle(Color.white.opacity(0.6))
                 .lineLimit(1)
@@ -382,8 +390,11 @@ struct MacRatioRow: View {
     let amountWidth: CGFloat
     let percentWidth: CGFloat
     let hover: MacRatioHover
+    /// Read so each legend row is rebuilt when the interface language changes.
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        let _ = locale
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             RoundedRectangle(cornerRadius: 3).fill(entry.color).frame(width: 10, height: 10)
             Text(entry.name)
@@ -411,7 +422,8 @@ struct MacRatioRow: View {
             if inside { hover.set(entry.id) } else if hover.id == entry.id { hover.set(nil) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.name + ", share " + entry.spoken + ", amount " + currency + " " + entry.amount)
+        .accessibilityLabel(L10n.text(entry.name + ", share " + entry.spoken + ", amount " + currency + " " + entry.amount,
+                                      entry.name + "，占比 " + entry.spoken + "，金额 " + currency + " " + entry.amount))
         .accessibilityIdentifier("overview.share.row." + String(entry.id))
     }
 }

@@ -91,7 +91,10 @@ enum NativeLedger {
         try await Task.detached(priority: .userInitiated) { try LedgerEngine.call(operation, arguments: args) }.value
     }
     static func request(_ method: String, _ path: String, _ json: String = "{}") async throws -> Data {
-        let data = try await bytes("api", [method, path, json])
+        try await response("api", [method, path, json])
+    }
+    static func response(_ operation: String, _ args: [String]) async throws -> Data {
+        let data = try await bytes(operation, args)
         let decoder = JSONDecoder()
         let status = try decoder.decode(APIStatus.self, from: data).status
         guard status < 400 else {
@@ -106,6 +109,10 @@ enum NativeLedger {
     @Published private(set) var demo = false
     @Published var issue: String?
     @Published private(set) var preference: String?
+    /// The selected preference (System, English or Simplified Chinese). L10n holds the resolved language.
+    @Published private(set) var language = LedgerLanguage.system
+    /// Bumped when the effective language moves while the selection stays on System.
+    @Published private(set) var languageEpoch = 0
     @Published private(set) var importGeneration = 0
     #if os(macOS)
     @Published private(set) var localWidgetEnabled = false
@@ -120,6 +127,9 @@ enum NativeLedger {
     private var catalog: [Brand]?
     private let preferences: UserDefaults
     private let testID: String?
+    private var pushedLanguage: String?
+    private var syncingLanguage = false
+    private var languageObservers: [NSObjectProtocol] = []
 
     init() {
         #if DEBUG
@@ -133,6 +143,10 @@ enum NativeLedger {
         #if os(macOS)
         localWidgetEnabled = preferences.bool(forKey: "publishLocalWidget")
         #endif
+        let saved = preferences.string(forKey: "language").flatMap(LedgerLanguage.init(rawValue:)) ?? .system
+        L10n.language = saved
+        language = saved
+        observeSystemLanguage()
     }
 
     func start() async {
@@ -145,8 +159,12 @@ enum NativeLedger {
                 .appendingPathComponent("CheckSub", isDirectory: true)
             if let testID { directory.appendPathComponent(testID, isDirectory: true) }
             _ = try await NativeLedger.bytes("start", [directory.path])
+            // The backend writes its messages in the effective language from the first dashboard on.
+            // Follows selection changes made while the ledger is still opening, so the engine never keeps a stale locale.
+            _ = try await syncLanguage()
             opened = true
             await refresh()
+            publishWidgetLanguage()
         } catch { issue = error.localizedDescription }
     }
 
@@ -164,7 +182,7 @@ enum NativeLedger {
             if !demo && testID == nil && canPublishWidget {
                 do {
                     try WidgetSnapshot.write(widgetRules(snapshot))
-                } catch { issue = "Couldn’t update widget data: " + error.localizedDescription }
+                } catch { issue = L10n.text("Couldn’t update widget data: ", "无法更新小组件资料：") + error.localizedDescription }
             }
             rateCheck?.cancel()
             if snapshot.fx.refreshing == true {
@@ -193,8 +211,10 @@ enum NativeLedger {
     }
 
     #if os(macOS)
-    func addCalendarMonth(_ month: String) async throws -> String {
-        guard !demo, dashboard?.month == month, navigationMonth == month else { throw LocalIssue("Switch to your own ledger and open that month first.") }
+    func addCalendarMonth(_ month: String) async throws -> CalendarExportReceipt {
+        guard !demo, dashboard?.month == month, navigationMonth == month else {
+            throw LocalIssue(L10n.text("Switch to your own ledger and open that month first.", "请先打开本机账本的目标月份。"))
+        }
         let data = try await NativeLedger.request("GET", "/api/calendar?month=" + month)
         let days = try JSONDecoder().decode(Envelope<[SubscriptionCalendarDay]>.self, from: data).payload
         return try await MonthCalendarExporter.shared.add(days, month: month)
@@ -202,7 +222,7 @@ enum NativeLedger {
 
     func setLocalWidgetEnabled(_ enabled: Bool) throws {
         guard WidgetSnapshot.usesDownloadsFolder, let snapshot = dashboard, !demo, testID == nil else {
-            throw LocalIssue("Set up the desktop widget from your own ledger.")
+            throw LocalIssue(L10n.text("Set up the desktop widget from your own ledger.", "请在本机账本中设置桌面小组件。"))
         }
         if enabled {
             if try !WidgetSnapshot.write(widgetRules(snapshot)) { WidgetSnapshot.reload() }
@@ -248,8 +268,85 @@ enum NativeLedger {
         preference = dark ? "light" : "dark"
         preferences.set(preference, forKey: "theme")
     }
+
+    // MARK: - Language
+
+    /// L10n changes before the published value, so a view that re-renders for the change already reads the new text.
+    func setLanguage(_ value: LedgerLanguage) {
+        preferences.set(value.rawValue, forKey: "language")
+        guard value != language else { return }
+        L10n.language = value
+        language = value
+        languageChanged()
+    }
+
+    private func systemLanguageMayHaveChanged() {
+        guard language == .system, LedgerLanguage.system.resolved() != L10n.language else { return }
+        L10n.language = .system
+        languageEpoch &+= 1
+        languageChanged(systemChange: true)
+    }
+
+    /// Tells the serial engine and the widget, then reloads. Open sheets keep their state because no view identity changes.
+    /// The selection is already saved and applied to the UI, so a failed push only reports an issue and never reverts it.
+    private func languageChanged(systemChange: Bool = false) {
+        guard opened else { return }   // start() pushes the latest selection itself
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                guard try await syncLanguage() else { return }   // a sync already running picks up the newest value
+            } catch {
+                issue = L10n.text("Couldn’t switch the language: ", "无法切换语言：") + error.localizedDescription
+                return
+            }
+            // Publish after the refresh: a successful refresh clears `issue`, which would hide a denied shared folder.
+            await refresh()
+            publishWidgetLanguage(systemChange: systemChange)
+        }
+    }
+
+    /// Pushes the effective language to the serial engine until it matches the latest selection.
+    /// Returns false when another sync is already looping; that loop keeps going until the engine is current.
+    private func syncLanguage() async throws -> Bool {
+        guard !syncingLanguage else { return false }
+        syncingLanguage = true
+        defer { syncingLanguage = false }
+        while pushedLanguage != L10n.language.rawValue {
+            let code = L10n.language.rawValue
+            _ = try await NativeLedger.response("set_ui_language", [code])
+            pushedLanguage = code
+        }
+        return true
+    }
+
+    /// The language marker holds no ledger data, so it is shared whether or not snapshot sharing is on.
+    /// System writes nothing and creates no folder; only a manual choice is written. testID keeps tests isolated.
+    private func publishWidgetLanguage(systemChange: Bool = false) {
+        guard testID == nil else { return }
+        do {
+            try WidgetSnapshot.setLanguage(language)
+            // While on System no marker changes, so ask WidgetKit for new entries after an OS language change.
+            if systemChange, language == .system { WidgetSnapshot.reload() }
+        } catch {
+            issue = L10n.text("Couldn’t update the widget language: ", "无法更新小组件语言：") + error.localizedDescription
+        }
+    }
+
+    private func observeSystemLanguage() {
+        #if os(macOS)
+        let activated = NSApplication.didBecomeActiveNotification
+        #else
+        let activated = UIApplication.didBecomeActiveNotification
+        #endif
+        for name in [NSLocale.currentLocaleDidChangeNotification, activated] {
+            languageObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.systemLanguageMayHaveChanged() }
+            })
+        }
+    }
+
     func mutate(_ method: String, _ path: String, _ body: [String: Any]) async throws -> [String: Any] {
-        guard !demo else { throw LocalIssue("The sample ledger is read-only.") }
+        guard !demo else { throw LocalIssue(L10n.text("The sample ledger is read-only.", "示例账本只读。")) }
         let json = try JSONSerialization.data(withJSONObject: body)
         let data = try await NativeLedger.request(method, path, String(decoding: json, as: UTF8.self))
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -258,7 +355,7 @@ enum NativeLedger {
         return object?["payload"] as? [String: Any] ?? [:]
     }
     func exportSQL() async throws -> URL {
-        guard opened, !demo else { throw LocalIssue("Open your own ledger first.") }
+        guard opened, !demo else { throw LocalIssue(L10n.text("Open your own ledger first.", "请先打开本机账本。")) }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("CheckSub-export-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("CheckSub-" + LedgerDate.string(Date()) + ".sql")
@@ -272,7 +369,7 @@ enum NativeLedger {
     }
 
     func importSQL(from file: URL) async throws {
-        guard opened, !demo else { throw LocalIssue("Open your own ledger first.") }
+        guard opened, !demo else { throw LocalIssue(L10n.text("Open your own ledger first.", "请先打开本机账本。")) }
         _ = try await NativeLedger.bytes("import_sql", [file.path])
         catalog = nil
         importGeneration += 1

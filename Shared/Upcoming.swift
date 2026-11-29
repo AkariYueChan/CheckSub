@@ -40,8 +40,8 @@ enum WidgetSnapshot {
     /// Widget tap target; the app routes it to the "All" tab.
     static let allURL = URL(string: "checksub://all")!
 
-    /// macOS only: Info.plist names a sub-folder of the system Downloads folder. The app creates it after the
-    /// person opts in; the widget only reads it. A non-empty CheckSubAppGroup always wins over this.
+    /// macOS only: Info.plist names a sub-folder of the system Downloads folder. The app uses it for language overrides and opted-in schedules.
+    /// The widget only reads it. A non-empty CheckSubAppGroup always wins over this.
     static let downloadsFolderInfoKey = "CheckSubWidgetDownloadsFolder"
 
     enum Failure: Error, Equatable { case missingGroup, containerUnavailable, downloadsUnavailable, readOnly, unsafeItem }
@@ -86,6 +86,61 @@ enum WidgetSnapshot {
         let changed = try write(rules, in: container)
         if changed { reload() }
         return changed
+    }
+
+    // WidgetKit runs in a separate process. Share only the language code here so
+    // switching language works independently of consent to share subscription dates.
+    static let languageFileName = "interface-language.txt"
+
+    static func language() -> LedgerLanguage {
+        guard let folder = try? containerURL() else { return .system }
+        return language(in: folder)
+    }
+
+    static func language(in folder: URL) -> LedgerLanguage {
+        let file = folder.appendingPathComponent(languageFileName)
+        guard !isSymlink(file),
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              info.isRegularFile == true, let size = info.fileSize, size <= 16,
+              let code = try? String(contentsOf: file, encoding: .utf8)
+        else { return .system }
+        return LedgerLanguage(rawValue: code.trimmingCharacters(in: .whitespacesAndNewlines)) ?? .system
+    }
+
+    static func setLanguage(_ preference: LedgerLanguage) throws {
+        guard Bundle.main.bundleURL.pathExtension != "appex" else { throw Failure.readOnly }
+        let folder: URL
+        do { folder = try containerURL() }
+        catch Failure.missingGroup where preference == .system { return }
+        if try setLanguage(preference, in: folder) { reload() }
+    }
+
+    @discardableResult
+    static func setLanguage(_ preference: LedgerLanguage, in folder: URL) throws -> Bool {
+        let file = folder.appendingPathComponent(languageFileName)
+        guard !isSymlink(folder), !isSymlink(file) else { throw Failure.unsafeItem }
+        if preference == .system {
+            // No override is the default. Never create a Downloads folder on first launch.
+            do { try FileManager.default.removeItem(at: try existingLanguageFile(file)) }
+            catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+                return false
+            }
+        } else {
+            if language(in: folder) == preference { return false }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: file.path) { _ = try existingLanguageFile(file) }
+            try Data(preference.rawValue.utf8).write(to: file, options: writingOptions)
+        }
+        return true
+    }
+
+    private static func existingLanguageFile(_ file: URL) throws -> URL {
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let bytes = attributes[.size] as? NSNumber, bytes.intValue <= 16,
+              let known = try? String(contentsOf: file, encoding: .utf8),
+              LedgerLanguage(rawValue: known.trimmingCharacters(in: .whitespacesAndNewlines)) != nil else { throw Failure.unsafeItem }
+        return file
     }
 
     // MARK: macOS Downloads-folder snapshot
@@ -411,66 +466,11 @@ enum Upcoming {
 
     static func days(from today: CivilDate, to date: CivilDate) -> Int { date.epochDay - today.epochDay }
 
-    static func relative(_ days: Int) -> String {
-        switch days {
-        case ...0: return "Today"
-        case 1: return "Tomorrow"
-        default: return "In \(days) days"
-        }
-    }
-
-    static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-    static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    static func monthName(_ month: Int) -> String { (1...12).contains(month) ? monthNames[month - 1] : "" }
-    static func shortMonthName(_ month: Int) -> String { (1...12).contains(month) ? shortMonthNames[month - 1] : "" }
-    /// Fixed English wording, independent of the system language: "Nov 27".
-    static func dateLabel(_ date: CivilDate) -> String { shortMonthName(date.month) + " " + String(date.day) }
-    /// Read-aloud date: "November 27".
-    static func spokenDate(_ date: CivilDate) -> String { monthName(date.month) + " " + String(date.day) }
-    /// "1 item", "0 items", "5 items".
-    static func itemCount(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }
-    /// Rows left out of a list: "3 more".
-    static func moreCount(_ count: Int) -> String { "\(count) more" }
-
-    // MARK: widget wording
-    // User-visible and spoken text of the widgets only. The app keeps its own renewal and expiry terms;
-    // the event flags (renews, ends) and every date rule are unchanged.
-
-    static let chargeWord = "Charges due"
-    static let expiryWord = "Expiring"
-    static let emptyText = "No charges due or expirations this month"
-
-    /// Row label. A same-day charge and expiry is one row with both words.
-    static func kindLabel(_ event: UpcomingEvent) -> String {
-        event.renews && event.ends ? chargeWord + " · " + expiryWord : event.ends ? expiryWord : chargeWord
-    }
-
-    /// Read-aloud form of `kindLabel`: no middle dot, and the same-day case says so.
-    static func spokenKind(_ event: UpcomingEvent) -> String {
-        event.renews && event.ends ? chargeWord + " and " + expiryWord.lowercased() + " the same day" : kindLabel(event)
-    }
-
-    static func title(month: Int) -> String { monthName(month) + " charges and expirations" }
-
-    static func spokenEvent(_ event: UpcomingEvent, today: CivilDate) -> String {
-        [event.name, spokenKind(event), spokenDate(event.date), relative(days(from: today, to: event.date)).lowercased()]
-            .joined(separator: ", ")
-    }
-
     /// The earliest event: date, then name (case-insensitive), then id, the same order as the lists.
     static func nearest(_ events: [UpcomingEvent]) -> UpcomingEvent? {
         events.min { a, b in
             (a.date, a.name.lowercased(), a.subscriptionID) < (b.date, b.name.lowercased(), b.subscriptionID)
         }
-    }
-
-    /// One spoken sentence for the widget header: month title, total, nearest event, rows left out.
-    /// nil or empty events (not synced, nothing left) speak the title only; the status text speaks itself.
-    static func spokenHeader(month: Int, events: [UpcomingEvent]?, today: CivilDate, hidden: Int = 0) -> String {
-        guard let events, let first = nearest(events) else { return title(month: month) }
-        var parts = [title(month: month), itemCount(events.count), "Nearest: " + spokenEvent(first, today: today)]
-        if hidden > 0 { parts.append(moreCount(hidden) + " not shown") }
-        return parts.joined(separator: ", ")
     }
 
     // MARK: timeline
@@ -543,13 +543,6 @@ extension Upcoming {
                         soon: events.filter { days(from: today, to: $0.date) < soonDays }.count)
     }
 
-    static func weekdayLabel(_ date: CivilDate) -> String {
-        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.weekday]
-    }
-
-    /// For example "Fri, Nov 27".
-    static func groupTitle(_ date: CivilDate) -> String { weekdayLabel(date) + ", " + dateLabel(date) }
-
     /// Fits whole days into `lines` text lines: a day costs one heading line plus one line per event.
     /// A day that does not fully fit keeps its first events and ends the page. A day needs room for its heading
     /// and at least one event, so fewer than 2 lines show nothing.
@@ -567,5 +560,151 @@ extension Upcoming {
         }
         let total = groups.reduce(0) { $0 + $1.events.count }
         return GroupPage(groups: shown, shown: count, hidden: total - count)
+    }
+}
+
+/// Wording for one WidgetKit entry; past and future entries can be rendered concurrently.
+struct WidgetText {
+    let language: LedgerLanguage
+
+    private static let months = ["January", "February", "March", "April", "May", "June", "July",
+                                 "August", "September", "October", "November", "December"]
+
+    func monthName(_ month: Int) -> String {
+        guard (1...12).contains(month) else { return "" }
+        return language.text(Self.months[month - 1], "\(month)月")
+    }
+
+    func shortMonthName(_ month: Int) -> String {
+        language.text(String(monthName(month).prefix(3)), monthName(month))
+    }
+
+    func relative(_ days: Int) -> String {
+        switch days {
+        case ...0: return language.text("Today", "今天")
+        case 1: return language.text("Tomorrow", "明天")
+        case 2: return language.text("In 2 days", "后天")
+        default: return language.text("In \(days) days", "\(days) 天后")
+        }
+    }
+
+    func weekdayLabel(_ date: CivilDate) -> String {
+        language.text(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.weekday],
+                      ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.weekday])
+    }
+
+    func dateLabel(_ date: CivilDate) -> String {
+        language.text(shortMonthName(date.month) + " " + String(date.day), "\(date.month)月\(date.day)日")
+    }
+
+    func spokenDate(_ date: CivilDate) -> String {
+        language.text(monthName(date.month) + " " + String(date.day), dateLabel(date))
+    }
+
+    func groupTitle(_ date: CivilDate) -> String {
+        language.text(weekdayLabel(date) + ", " + dateLabel(date), dateLabel(date) + " " + weekdayLabel(date))
+    }
+
+    func itemCount(_ count: Int) -> String { language.text(count == 1 ? "1 item" : "\(count) items", "\(count) 项") }
+    func moreCount(_ count: Int) -> String { language.text("\(count) more", "还有 \(count) 项") }
+    func totalCount(_ count: Int) -> String { language.text("\(count) total", "共 \(count) 项") }
+    var soonTitle: String { language.text("Next \(Upcoming.soonDays) days", "\(Upcoming.soonDays) 天内事项") }
+
+    func dayColumn(_ date: CivilDate, today: CivilDate) -> String {
+        let distance = Upcoming.days(from: today, to: date)
+        if distance <= 1 { return relative(distance) }
+        return language.text(weekdayLabel(date) + " " + String(date.day), "\(date.day)日")
+    }
+
+    var chargeWord: String { language.text("Charges due", "即将扣费") }
+    var expiryWord: String { language.text("Expiring", "即将到期") }
+    var emptyText: String { language.text("No charges due or expirations this month", "本月没有即将扣费或即将到期的订阅") }
+
+    func kindLabel(_ event: UpcomingEvent) -> String {
+        if event.renews && event.ends { return chargeWord + " · " + expiryWord }
+        return event.ends ? expiryWord : chargeWord
+    }
+
+    func spokenKind(_ event: UpcomingEvent) -> String {
+        if event.renews && event.ends {
+            return language.text("Charges due and expiring the same day", "即将扣费，同日即将到期")
+        }
+        return kindLabel(event)
+    }
+
+    func title(month: Int) -> String {
+        monthName(month) + language.text(" charges and expirations", "扣费与到期")
+    }
+
+    func spokenEvent(_ event: UpcomingEvent, today: CivilDate) -> String {
+        let when = relative(Upcoming.days(from: today, to: event.date))
+        return [event.name, spokenKind(event), spokenDate(event.date), when.lowercased()]
+            .joined(separator: language.text(", ", "，"))
+    }
+
+    func spokenHeader(month: Int, events: [UpcomingEvent]?, today: CivilDate, hidden: Int = 0) -> String {
+        guard let events, let nearest = Upcoming.nearest(events) else { return title(month: month) }
+        var parts = [title(month: month), itemCount(events.count),
+                     language.text("Nearest: ", "最近：") + spokenEvent(nearest, today: today)]
+        if hidden > 0 { parts.append(moreCount(hidden) + language.text(" not shown", "未显示")) }
+        return parts.joined(separator: language.text(", ", "，"))
+    }
+
+    func notSynced(downloads: Bool = WidgetSnapshot.usesDownloadsFolder) -> String {
+        if downloads {
+            return language.text("Check sharing in CheckSub: Ledger → Desktop Widget", "请在 CheckSub 的「账本 → 桌面小组件」检查共享设置")
+        }
+        return language.text("Open CheckSub to load your subscriptions", "打开 CheckSub 以载入订阅")
+    }
+}
+
+// MARK: - Interface language
+
+enum LedgerLanguage: String, CaseIterable, Codable, Sendable {
+    case system
+    case english = "en"
+    case chinese = "zh-Hans"
+
+    func resolved() -> Self {
+        self == .system ? resolved(preferredLanguages: Locale.preferredLanguages) : self
+    }
+
+    func resolved(preferredLanguages: [String]) -> Self {
+        guard self == .system else { return self }
+        for identifier in preferredLanguages {
+            switch Locale(identifier: identifier).language.languageCode?.identifier {
+            case "zh": return .chinese
+            case "en": return .english
+            default: continue
+            }
+        }
+        return .english
+    }
+
+    var locale: Locale {
+        Locale(identifier: resolved() == .chinese ? "zh_CN" : "en_US")
+    }
+
+    func text(_ english: @autoclosure () -> String, _ chinese: @autoclosure () -> String) -> String {
+        resolved() == .chinese ? chinese() : english()
+    }
+}
+
+/// The app updates this value before publishing a change to its observed preferences.
+/// Widgets resolve their own language for each timeline entry, including in previews.
+enum L10n {
+    private static let lock = NSLock()
+    private static var current = LedgerLanguage.system.resolved()
+
+    static var language: LedgerLanguage {
+        get { lock.withLock { current } }
+        set {
+            let selection = newValue.resolved()
+            lock.withLock { current = selection }
+        }
+    }
+
+    static func text(_ english: @autoclosure () -> String, _ chinese: @autoclosure () -> String) -> String {
+        language == .chinese ? chinese() : english()
     }
 }

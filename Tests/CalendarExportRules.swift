@@ -27,12 +27,13 @@ private final class MemoryCalendar: MonthCalendarDestination {
 @main
 struct CalendarExportRules {
     static func main() async throws {
+        L10n.language = .english
         let exporter = MonthCalendarExporter()
         let target = MemoryCalendar()
         let zone = TimeZone(identifier: "America/Los_Angeles")!
         let march = SubscriptionCalendarDay(uid: String(repeating: "a", count: 32), day: "2027-03-14", title: "测试订阅 · 扣款")
         func add(_ days: [SubscriptionCalendarDay]) async throws -> String {
-            try await exporter.add(days, month: "2027-03", zone: zone) { target }
+            try await exporter.add(days, month: "2027-03", zone: zone) { target }.message
         }
         let empty = try await add([])
         precondition(empty.contains("No subscription events") && target.reads == 0)
@@ -63,6 +64,14 @@ struct CalendarExportRules {
         let renamed = SubscriptionCalendarDay(uid: march.uid, day: march.day, title: "新名称")
         let repeatResult = try await add([renamed])
         precondition(repeatResult.contains("already") && target.commits == 1)
-        print("Calendar export rules passed")
+        L10n.language = .chinese
+        let receipt = try await exporter.add([renamed], month: "2027-03", zone: zone) { target }
+        let chineseResult = receipt.message
+        precondition(chineseResult.contains("已") && target.commits == 1)
+        let chineseEmpty = try await add([])
+        precondition(chineseEmpty != empty && chineseEmpty.range(of: "[\\p{Han}]", options: .regularExpression) != nil)
+        L10n.language = .english
+        precondition(receipt.message == repeatResult && target.commits == 1)
+        print("Calendar export rules passed in English and Chinese")
     }
 }

@@ -1,4 +1,5 @@
 """Read static SVG art and validate a browser-normalized thumbnail without extra dependencies."""
+from i18n import T
 import math
 import re
 import struct
@@ -27,9 +28,9 @@ LOCAL_PAINT = re.compile(r"url\(\s*['\"]?(#[a-zA-Z0-9_.:-]+)['\"]?\s*\)", re.I)
 
 def static_paint(value):
     if re.search(r"[\\@{};]|/\*|://|data:|javascript:|var\(|image\(", value, re.I):
-        raise ValueError("This SVG uses an unsupported style.")
+        raise ValueError(T("This SVG uses an unsupported style."))
     if "url" in value.lower() and not LOCAL_PAINT.fullmatch(value.strip()):
-        raise ValueError("SVG colors and masks must be defined within the image.")
+        raise ValueError(T("SVG colors and masks must be defined within the image."))
     return value
 
 
@@ -40,10 +41,10 @@ def static_stylesheet(css):
     while css:
         rule = re.match(r"([^{}]+)\{([^{}]*)\}", css)
         if not rule:
-            raise ValueError("Convert the icon's styles to static styles.")
+            raise ValueError(T("Convert the icon's styles to static styles."))
         selectors = [s.strip() for s in rule[1].split(",")]
         if not all(re.fullmatch(r"(?:[.#]?[a-zA-Z_][\w-]*)(?:[.#][\w-]+)*", s) for s in selectors):
-            raise ValueError("This SVG contains an unsupported selector.")
+            raise ValueError(T("This SVG contains an unsupported selector."))
         styles = []
         for decl in rule[2].split(";"):
             prop, _, value = decl.partition(":")
@@ -58,13 +59,13 @@ def static_stylesheet(css):
 def clean_svg(raw):
     source = raw.decode("utf-8-sig").strip()
     if re.search(r"<!\s*(DOCTYPE|ENTITY)|<\?xml-stylesheet", source, re.I):
-        raise ValueError("Remove external resources from this SVG.")
+        raise ValueError(T("Remove external resources from this SVG."))
     try:
         root = ET.fromstring(source)
     except ET.ParseError as exc:
-        raise ValueError("This SVG file is invalid.") from exc
+        raise ValueError(T("This SVG file is invalid.")) from exc
     if root.tag not in ("svg", f"{{{SVG}}}svg"):
-        raise ValueError("Choose an SVG image.")
+        raise ValueError(T("Choose an SVG image."))
     ids = {}
     links = []
     count = 0
@@ -72,10 +73,10 @@ def clean_svg(raw):
         nonlocal count
         count += 1
         if depth > 48 or count > 6000:
-            raise ValueError("This SVG has too many layers. Choose a simpler image.")
+            raise ValueError(T("This SVG has too many layers. Choose a simpler image."))
         tag = node.tag.removeprefix(f"{{{SVG}}}")
         if tag not in DRAW:
-            raise ValueError("This SVG contains unsupported elements. Export a static SVG or choose a PNG.")
+            raise ValueError(T("This SVG contains unsupported elements. Export a static SVG or choose a PNG."))
         node.tag = f"{{{SVG}}}{tag}"
         attrs = dict(node.attrib)
         node.attrib.clear()
@@ -87,12 +88,12 @@ def clean_svg(raw):
             if name == f"{{{XLINK}}}href":
                 name = "href"
             if name.lower().startswith("on"):
-                raise ValueError("Choose a static SVG without animation or scripts.")
+                raise ValueError(T("Choose a static SVG without animation or scripts."))
             if name not in ATTRS:
                 continue
             if name == "href":
                 if tag not in {"use", "linearGradient", "radialGradient", "pattern"} or not FRAGMENT.fullmatch(value):
-                    raise ValueError("SVG references must point to shapes within the image.")
+                    raise ValueError(T("SVG references must point to shapes within the image."))
                 links.append((tag, value[1:]))
             if name in PAINT:
                 static_paint(value)
@@ -114,23 +115,23 @@ def clean_svg(raw):
     shapes = {"path", "rect", "circle", "ellipse", "polygon", "polyline", "line", "use"}
     if not any(node.tag.removeprefix(f"{{{SVG}}}") in shapes or
                (node.tag == f"{{{SVG}}}text" and "".join(node.itertext()).strip()) for node in root.iter()):
-        raise ValueError("This SVG contains no shapes.")
+        raise ValueError(T("This SVG contains no shapes."))
     for tag, target in links:
         if target not in ids:
-            raise ValueError("This SVG references a missing shape.")
+            raise ValueError(T("This SVG references a missing shape."))
         if tag == "use" and any(n.tag == f"{{{SVG}}}use" for n in ids[target].iter()):
-            raise ValueError("Convert nested SVG references to paths.")
+            raise ValueError(T("Convert nested SVG references to paths."))
     if "viewBox" in root.attrib:
         box = [float(x) for x in root.get("viewBox").replace(",", " ").split()]
         if len(box) != 4 or not all(math.isfinite(x) for x in box) or min(box[2:]) <= 0:
-            raise ValueError("The SVG canvas dimensions are invalid.")
+            raise ValueError(T("The SVG canvas dimensions are invalid."))
     return ET.tostring(root, encoding="utf-8")
 
 
 def clean_png(raw):
     signature = b"\x89PNG\r\n\x1a\n"
     if not raw.startswith(signature):
-        raise ValueError("Choose a PNG image.")
+        raise ValueError(T("Choose a PNG image."))
     kept = bytearray(signature)
     offset = len(signature)
     compressed = bytearray()
@@ -150,7 +151,7 @@ def clean_png(raw):
             w, h, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
             if not (1 <= w <= 512 and 1 <= h <= 512 and depth == 8 and color in (2, 6)
                     and (compression, filtering, interlace) == (0, 0, 0)):
-                raise ValueError("Use the icon picker to resize the image to a PNG of 512 pixels or less.")
+                raise ValueError(T("Use the icon picker to resize the image to a PNG of 512 pixels or less."))
             dimensions = (w * (4 if color == 6 else 3) + 1, h)
         elif kind == b"IHDR":
             break
@@ -170,4 +171,4 @@ def clean_png(raw):
                 return bytes(kept)
             break
         offset = end
-    raise ValueError("This PNG is incomplete. Choose the image again.")
+    raise ValueError(T("This PNG is incomplete. Choose the image again."))

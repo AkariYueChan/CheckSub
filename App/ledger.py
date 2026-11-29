@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from logo_store import APPLICATION_ID as LOGO_LIBRARY_ID, attach_library, prepare_library, subscription_plates
 from logo_images import MAX_IMAGE, clean_png, clean_svg
+from i18n import T, join as join_labels
 
 ROOT = Path(__file__).resolve().parent
 CURRENCIES = {
@@ -59,10 +60,10 @@ def initialize(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with database(path) as db:
         if db.execute("PRAGMA application_id").fetchone()[0] == LOGO_LIBRARY_ID:
-            raise Problem("Use --db to select the subscription ledger. Its icon library is linked automatically.")
+            raise Problem(T("Use --db to select the subscription ledger. Its icon library is linked automatically."))
         schema_version = db.execute("PRAGMA user_version").fetchone()[0]
         if schema_version > 7:
-            raise Problem("Open this ledger in a newer version of CheckSub.")
+            raise Problem(T("Open this ledger in a newer version of CheckSub."))
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("""
             CREATE TABLE IF NOT EXISTS subscriptions (
@@ -107,7 +108,7 @@ def migrate(db, path):
     db.execute("BEGIN IMMEDIATE")
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version > 7:
-        raise Problem("Open this ledger in a newer version of CheckSub.")
+        raise Problem(T("Open this ledger in a newer version of CheckSub."))
     if version < 2:
         migrate_billing_fields(db)
     if version < 3:
@@ -152,7 +153,7 @@ def migrate(db, path):
                         UPDATE subscriptions SET calendar_uid=lower(hex(randomblob(16))) WHERE id=NEW.id;
                       END""")
         if db.execute("PRAGMA main.foreign_key_check").fetchone():
-            raise sqlite3.IntegrityError("Payment method references could not be verified.")
+            raise sqlite3.IntegrityError(T("Payment method references could not be verified."))
         db.execute("PRAGMA user_version=7")
 
 
@@ -209,7 +210,7 @@ def valid_date(value, label):
             return date.fromisoformat(value)
         except ValueError:
             pass
-    raise Problem(f"Enter a valid {label}.")
+    raise Problem(T("Enter a valid {label}.", label=T(label)))
 
 
 def selected_month(value, today):
@@ -221,18 +222,18 @@ def selected_month(value, today):
 def clean_text(data, key, label, maximum, required=False):
     value = data.get(key, "")
     if not isinstance(value, str):
-        raise Problem(f"Enter text for {label}.")
+        raise Problem(T("Enter text for {label}.", label=T(label)))
     value = value.strip()
     if required and not value:
-        raise Problem(f"Enter the {label}.")
+        raise Problem(T("Enter the {label}.", label=T(label)))
     if len(value) > maximum or re.search(r"[\x00\ud800-\udfff]", value):
-        raise Problem(f"Use up to {maximum} valid characters for {label}.")
+        raise Problem(T("Use up to {maximum} valid characters for {label}.", maximum=maximum, label=T(label)))
     return value
 
 
 def currency(code):
     if not isinstance(code, str) or code not in CURRENCIES:
-        raise Problem("Choose a supported currency.")
+        raise Problem(T("Choose a supported currency."))
     return code
 
 
@@ -241,30 +242,30 @@ def validate_subscription(data):
     code = currency(data.get("currency"))
     cycle = data.get("cycle")
     if not isinstance(cycle, str) or (cycle not in CYCLES and cycle != "custom_days"):
-        raise Problem("Choose a billing cycle.")
+        raise Problem(T("Choose a billing cycle."))
     interval = None
     if cycle == "custom_days":
         interval = data.get("interval_days")
         if type(interval) is not int or not 1 <= interval <= 36500:
-            raise Problem("Enter a whole number of days from 1 to 36,500.")
+            raise Problem(T("Enter a whole number of days from 1 to 36,500."))
     raw_amount = str(data.get("amount", "")).strip()
     if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", raw_amount):
-        raise Problem("Enter a nonnegative amount with up to 10 digits before the decimal point and two after it.")
+        raise Problem(T("Enter a nonnegative amount with up to 10 digits before the decimal point and two after it."))
     amount = Decimal(raw_amount)
     unit = Decimal(1).scaleb(-digits(code))
     if amount != amount.quantize(unit):
-        raise Problem(f"Enter a whole amount for {code}.")
+        raise Problem(T("Enter a whole amount for {code}.", code=code))
     anchor_label = "payment date" if data.get("prepaid") else "first charge date"
     anchor = valid_date(data.get("renewal_date"), anchor_label)
     end = data.get("end_date")
     if data.get("prepaid") and not end:
-        raise Problem("Set an end date for a prepaid subscription.")
+        raise Problem(T("Set an end date for a prepaid subscription."))
     if end not in (None, ""):
         if valid_date(end, "end date") < anchor:
-            raise Problem(f"The end date must be on or after the {anchor_label}.")
+            raise Problem(T("The end date must be on or after the {anchor_label}.", anchor_label=T(anchor_label)))
     method_id = data.get("payment_method_id")
     if method_id is not None and (type(method_id) is not int or not 0 < method_id < 2**63):
-        raise Problem("Choose a valid payment method.")
+        raise Problem(T("Choose a valid payment method."))
     return (name, format(amount.quantize(unit), "f"), code, cycle, anchor.isoformat(), end or None,
             clean_text(data, "category", "category", 40), clean_text(data, "notes", "notes", 1000),
             interval, method_id)
@@ -287,19 +288,19 @@ def create_custom_logo(db, data):
     zh = clean_text(data, "zh", "Chinese name", 80)
     mime, encoded = data.get("mime"), data.get("data")
     if mime not in ("image/svg+xml", "image/png") or not isinstance(encoded, str) or not encoded:
-        raise Problem("Choose a valid SVG or bitmap image.")
+        raise Problem(T("Choose a valid SVG or bitmap image."))
     if len(encoded) > (MAX_IMAGE + 2) // 3 * 4:
-        raise Problem("Choose an icon no larger than 1 MiB.", 413)
+        raise Problem(T("Choose an icon no larger than 1 MiB."), 413)
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise Problem("The icon file has an invalid encoding.") from exc
+        raise Problem(T("The icon file has an invalid encoding.")) from exc
     if len(raw) > MAX_IMAGE:
-        raise Problem("Choose an icon no larger than 1 MiB.", 413)
+        raise Problem(T("Choose an icon no larger than 1 MiB."), 413)
     try:
         image = clean_svg(raw) if mime == "image/svg+xml" else clean_png(raw)
     except (ValueError, OverflowError) as exc:
-        raise Problem("The icon could not be read. Export it as a PNG or choose another file.") from exc
+        raise Problem(T("The icon could not be read. Export it as a PNG or choose another file.")) from exc
     digest = hashlib.sha256(image).hexdigest()
     attach_library(db)
     if not db.in_transaction:
@@ -316,9 +317,9 @@ def delete_custom_logo(db, key):
     attach_library(db)
     db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT 1 FROM subscriptions WHERE logo_id=? LIMIT 1", (key,)).fetchone():
-        raise Problem("Change this icon on the subscriptions that use it before deleting it.", 409)
+        raise Problem(T("Change this icon on the subscriptions that use it before deleting it."), 409)
     if not db.execute("DELETE FROM icons.custom_logos WHERE id=?", (key,)).rowcount:
-        raise Problem("This custom icon has already been deleted.", 404)
+        raise Problem(T("This custom icon has already been deleted."), 404)
 
 
 def save_subscription(db, data, item_id=None):
@@ -336,7 +337,7 @@ def save_subscription(db, data, item_id=None):
     prepaid = data.get("prepaid", False)
     included = data.get("include_in_bill", True)
     if type(prepaid) is not bool or type(included) is not bool:
-        raise Problem("The prepaid and billing options must be true or false.")
+        raise Problem(T("The prepaid and billing options must be true or false."))
     if prepaid:
         data.update(cycle="monthly", interval_days=None)
     else:
@@ -349,22 +350,22 @@ def save_subscription(db, data, item_id=None):
         if logo_id is not None:
             if isinstance(logo_id, str) and re.fullmatch(r"custom-[a-f0-9]{32}", logo_id):
                 if not db.execute("SELECT 1 FROM icons.custom_logos WHERE id=?", (logo_id,)).fetchone():
-                    raise Problem("This custom icon was deleted. Choose another icon.", 409)
+                    raise Problem(T("This custom icon was deleted. Choose another icon."), 409)
             elif not isinstance(logo_id, str) or not db.execute("SELECT 1 FROM icons.brands WHERE id=?", (logo_id,)).fetchone():
-                raise Problem("Choose an icon from the library or restore the default.")
+                raise Problem(T("Choose an icon from the library or restore the default."))
         fields += ("logo_id",)
         stored_values += (logo_id,)
     dates = None
     if "reminder_dates" in data:
         raw_dates = data["reminder_dates"]
         if not isinstance(raw_dates, list):
-            raise Problem("Provide a list of reminder dates.")
+            raise Problem(T("Provide a list of reminder dates."))
         dates = sorted({valid_date(day, "reminder date").isoformat() for day in raw_dates})
     if item_id is None:
         request_id = data.get("request_id")
         if request_id is not None:
             if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", request_id):
-                raise Problem("The request could not be identified. Reopen the form.")
+                raise Problem(T("The request could not be identified. Reopen the form."))
             fingerprint_values = values[:len(LEGACY_FIELDS)] if values[-2:] == (None, None) else values
             if prepaid:
                 fingerprint_values += ({"prepaid": True, "include_in_bill": included},)
@@ -376,7 +377,7 @@ def save_subscription(db, data, item_id=None):
             receipt = db.execute("SELECT * FROM create_receipts WHERE request_id=?", (request_id,)).fetchone()
             if receipt:
                 if receipt["fingerprint"] != fingerprint:
-                    raise Problem("The submitted details have changed. Reopen the form.", 409)
+                    raise Problem(T("The submitted details have changed. Reopen the form."), 409)
                 return {"id": receipt["subscription_id"], "version": 1}
         validate_method_link(db, values[-1])
         placeholders = ", ".join("?" for _ in fields)
@@ -397,7 +398,7 @@ def save_subscription(db, data, item_id=None):
 
 def validate_method_link(db, method_id):
     if method_id is not None and not db.execute("SELECT 1 FROM payment_methods WHERE id=?", (method_id,)).fetchone():
-        raise Problem("This payment method no longer exists. Choose another one.", 409)
+        raise Problem(T("This payment method no longer exists. Choose another one."), 409)
 
 
 def create_category(db, data):
@@ -411,18 +412,18 @@ def delete_category(db, data):
     name = clean_text(data, "name", "category name", 40, required=True)
     expected = data.get("expected_count")
     if type(expected) is not int or expected < 0:
-        raise Problem("Check how many subscriptions use this category.")
+        raise Problem(T("Check how many subscriptions use this category."))
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     stored = db.execute("SELECT name FROM categories WHERE name=?", (name,)).fetchone()
     if stored is None:
-        raise Problem("This category no longer exists. Choose another one.", 404)
+        raise Problem(T("This category no longer exists. Choose another one."), 404)
 
     # Match the normalization used to populate the category table during migration.
     matches = "trim(category) COLLATE NOCASE=?"
     rows = db.execute(f"SELECT id, version FROM subscriptions WHERE {matches} ORDER BY id", (name,)).fetchall()
     if len(rows) != expected:
-        raise Problem("The number of subscriptions in this category changed. Review it before deleting.", 409)
+        raise Problem(T("The number of subscriptions in this category changed. Review it before deleting."), 409)
     db.execute(f"UPDATE subscriptions SET category='', version=version+1 WHERE {matches}", (name,))
     db.execute("DELETE FROM categories WHERE name=?", (name,))
     updated = [{"id": row["id"], "previous_version": row["version"], "version": row["version"] + 1}
@@ -433,12 +434,12 @@ def delete_category(db, data):
 def validate_payment(data):
     kind = data.get("kind")
     if not isinstance(kind, str) or kind not in PAYMENT_KINDS:
-        raise Problem("Choose a payment method type.")
+        raise Problem(T("Choose a payment method type."))
     label = clean_text(data, "label", "payment method name", 60)
     network = clean_text(data, "network", "card network", 40, required=kind == "bank_card")
     last4 = clean_text(data, "last4", "card ending", 4)
     if last4 and not re.fullmatch(r"[0-9]{4}", last4):
-        raise Problem("Enter the last four digits of the card, such as 0086.")
+        raise Problem(T("Enter the last four digits of the card, such as 0086."))
     notes = clean_text(data, "notes", "payment notes", 300)
     return kind, label, network, last4, notes
 
@@ -447,9 +448,9 @@ def check_method_version(db, item_id, data):
     version = expected_version(data)
     row = db.execute("SELECT version FROM payment_methods WHERE id=?", (item_id,)).fetchone()
     if row is None:
-        raise Problem("This payment method was deleted. Refresh and try again.", 404)
+        raise Problem(T("This payment method was deleted. Refresh and try again."), 404)
     if version != row[0]:
-        raise Problem("This payment method changed in another window. Refresh and try again.", 409)
+        raise Problem(T("This payment method changed in another window. Refresh and try again."), 409)
 
 
 def save_payment(db, data, item_id=None):
@@ -467,7 +468,7 @@ def save_payment(db, data, item_id=None):
     else:
         check_method_version(db, item_id, data)
         if existing and existing["id"] != item_id:
-            raise Problem("An identical payment method already exists. Select it from the list.", 409)
+            raise Problem(T("An identical payment method already exists. Select it from the list."), 409)
         db.execute("UPDATE payment_methods SET kind=?,label=?,network=?,last4=?,notes=?,version=version+1 WHERE id=?",
                    values + (item_id,))
     return dict(db.execute("SELECT * FROM payment_methods WHERE id=?", (item_id,)).fetchone())
@@ -479,14 +480,14 @@ def delete_payment(db, item_id, data):
     check_method_version(db, item_id, data)
     used = db.execute("SELECT count(*) FROM subscriptions WHERE payment_method_id=?", (item_id,)).fetchone()[0]
     if used:
-        raise Problem(f"Change or clear the payment method on each linked subscription before deleting it ({used} linked).", 409)
+        raise Problem(T("Change or clear the payment method on each linked subscription before deleting it ({used} linked).", used=used), 409)
     db.execute("DELETE FROM payment_methods WHERE id=?", (item_id,))
 
 
 def expected_version(data):
     version = data.get("version")
     if type(version) is not int or not 0 < version < 2**63:
-        raise Problem("The record version is missing or invalid. Refresh and try again.")
+        raise Problem(T("The record version is missing or invalid. Refresh and try again."))
     return version
 
 
@@ -494,8 +495,8 @@ def check_mutation(db, cursor, item_id):
     if cursor.rowcount:
         return
     if db.execute("SELECT 1 FROM subscriptions WHERE id=?", (item_id,)).fetchone():
-        raise Problem("This subscription changed in another window. Refresh and try again.", 409)
-    raise Problem("This subscription was deleted. Refresh the list.", 404)
+        raise Problem(T("This subscription changed in another window. Refresh and try again."), 409)
+    raise Problem(T("This subscription was deleted. Refresh the list."), 404)
 
 
 def delete_subscription(db, item_id, data):
@@ -558,7 +559,7 @@ def refresh_rates(path):
         except (OSError, HTTPException, ValueError, KeyError, TypeError, InvalidOperation, Problem):
             failed.append(label)
     if failed:
-        raise Problem(", ".join(failed) + " rates could not be refreshed. Cached rates are still in use.", 503)
+        raise Problem(T("{failed} rates could not be refreshed. Cached rates are still in use.", failed=join_labels([T(label) for label in failed])), 503)
 
 
 def charge_date(subscription, month):
@@ -587,14 +588,14 @@ def calendar_events(db, month):
     events = []
     for row in db.execute("SELECT id,calendar_uid,name,cycle,interval_days,renewal_date,end_date,prepaid,include_in_bill FROM subscriptions"):
         sub = dict(row)
-        days = {day: ["Prepaid" if sub["prepaid"] else "Charge"] for day in charge_dates(sub, month)}
+        days = {day: [T("Prepaid" if sub["prepaid"] else "Charge")] for day in charge_dates(sub, month)}
         end = sub["end_date"]
         if end and first <= end <= last:
-            days.setdefault(end, []).append("Expiration")
+            days.setdefault(end, []).append(T("Expiration"))
         for day in reminders.get(sub["id"], []):
-            days.setdefault(day, []).append("Reminder")
+            days.setdefault(day, []).append(T("Reminder"))
         for day, kinds in days.items():
-            events.append(dict(uid=sub["calendar_uid"], day=day, title=sub["name"] + " · " + ", ".join(kinds)))
+            events.append(dict(uid=sub["calendar_uid"], day=day, title=sub["name"] + " · " + join_labels(kinds)))
     return sorted(events, key=lambda event: (event["day"], event["title"], event["uid"]))
 
 
@@ -686,11 +687,11 @@ def demo_records(today):
     for index, (name, amount, code, cycle, day, category, logo_id) in enumerate(specs, 1):
         anchor = today.replace(year=today.year - 1, day=day)
         records.append(dict(id=index, name=name, amount=amount, currency=code, cycle=cycle,
-                            renewal_date=anchor.isoformat(), end_date=None, category=category, notes="", version=1,
+                            renewal_date=anchor.isoformat(), end_date=None, category=T(category), notes="", version=1,
                             logo_id=logo_id))
-    records.append(dict(id=6, name="Coffee bean delivery", amount="65.00", currency="CNY", cycle="custom_days",
+    records.append(dict(id=6, name=T("Coffee bean delivery"), amount="65.00", currency="CNY", cycle="custom_days",
                         interval_days=45, renewal_date=today.replace(day=13).isoformat(), end_date=None,
-                        category="Lifestyle", notes="", version=1, logo_id=None))
+                        category=T("Lifestyle"), notes="", version=1, logo_id=None))
     return records
 
 
@@ -702,7 +703,7 @@ def demo_payments():
         ("gift_card", "Account balance", "", "", ""),
         ("wechat_pay", "WeChat Pay", "", "", "WeChat balance"),
     ]
-    return [dict(id=i, kind=kind, label=label, network=network, last4=last4, notes=notes, version=1)
+    return [dict(id=i, kind=kind, label=T(label), network=network, last4=last4, notes=T(notes), version=1)
             for i, (kind, label, network, last4, notes) in enumerate(samples, 1)]
 
 
@@ -775,7 +776,7 @@ def dashboard(db, month, demo=False, today=None):
             if not record["prepaid"]:
                 remaining += value * sum(due >= today_iso for due in dates)
             if subtotal:
-                category = record["category"] or "Uncategorized"
+                category = record["category"] or T("Uncategorized")
                 by_category[category] = by_category.get(category, 0) + subtotal
         displayed = rounded_result(value, places) if value is not None else None
         for due in dates:
@@ -788,25 +789,25 @@ def dashboard(db, month, demo=False, today=None):
             today_reminders.append(dict(id=record["id"], name=record["name"], date=today_iso))
     status = quote_status(fx, today)
     published = fx["date"] if fx else None
-    source = RATE_SOURCE
+    source = T(RATE_SOURCE)
     currencies = {charge["currency"] for charge in charges} | {display}
     if "TWD" in currencies:
         twd_status = quote_status(twd, today)
         if currencies <= {"TWD", "EUR"}:
-            source = "Frankfurter · TWD reference rate"
+            source = T("Frankfurter · TWD reference rate")
             published = twd["date"] if twd else None
             status = twd_status
         elif twd:
-            source = f"Frankfurter TWD reference rate ({twd['date']}) · " + source
+            source = T("Frankfurter TWD reference rate ({date})", date=twd["date"]) + " · " + source
             if status == "current" and twd_status == "cached":
                 status = "cached"
         else:
-            source = "TWD rate unavailable · " + source
+            source = T("TWD rate unavailable") + " · " + source
             status = "missing"
     if "MOP" in currencies:
-        source += " · 1 HKD = 1.03 MOP"
+        source += " · " + T("1 HKD = 1.03 MOP")
     return dict(month=month.isoformat()[:7], today=today.isoformat(), display_currency=display,
-                currencies=[dict(code=code, name=name, digits=digits(code)) for code, name in CURRENCIES.items()],
+                currencies=[dict(code=code, name=T(name), digits=digits(code)) for code, name in CURRENCIES.items()],
                 subscriptions=visible, archived_prepaid=archived_prepaid, charges=charges, total=rounded_result(total, places), unconverted_count=missing,
                 remaining_total=rounded_result(remaining, places), category_breakdown=category_breakdown(by_category, total, places),
                 categories=categories, payment_methods=methods, today_reminders=today_reminders,

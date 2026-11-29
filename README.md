@@ -1,20 +1,26 @@
 # CheckSub for Mac
 
-CheckSub is a local subscription ledger for macOS. See what is due each month, which card or wallet will be charged, and what it all costs in one display currency. This edition uses an English interface. Your existing subscription names, categories, notes, and payment methods keep their original text.
+CheckSub is a local subscription ledger for macOS. See what is due each month, which card or wallet will be charged, and what it all costs in one display currency. The same Mac app includes English and Simplified Chinese.
 
-**Version 1.2.0 · Apple Silicon · macOS 26 or later**
+**Version 1.3.0 · Apple Silicon · macOS 26 or later**
 
-[Download the drag-to-install DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.2.0/CheckSub-1.2.0-macOS-arm64.dmg) · [Download ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.2.0/CheckSub-1.2.0-macOS-arm64.zip) · [Try the interactive demo](https://akariyuechan.github.io/CheckSub/) · [Release notes](CHANGELOG.md)
+[Download the drag-to-install DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.dmg) · [Download ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.zip) · [Try the interactive demo](https://akariyuechan.github.io/CheckSub/) · [Release notes](CHANGELOG.md)
+
+## Language · 界面语言
+
+CheckSub starts in your preferred supported macOS language. Open **CheckSub → Settings…** (⌘,) and choose **Follow System**, **简体中文**, or **English**. This preference belongs to this Mac. Subscription names, categories, notes and payment details retain the text you entered.
+
+首次启动会跟随系统语言。按 **⌘,** 打开设置，可在「跟随系统」「简体中文」和「English」之间切换。中英文共用同一个账本，升级后可以直接使用原有订阅。
 
 ## Install
 
-Open the DMG, drag **CheckSub** onto **Applications**, eject the image, and launch the app from Applications. The ZIP contains the same app. This release is ad-hoc signed and has not been notarized with Apple Developer ID. To verify downloads, place the DMG, ZIP, and [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.2.0/SHA256SUMS) in one directory and run:
+Open the DMG, drag **CheckSub** onto **Applications**, eject the image, and launch the app from Applications. The ZIP contains the same app. This release is ad-hoc signed and has not been notarized with Apple Developer ID. To verify downloads, place the DMG, ZIP, and [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/SHA256SUMS) in one directory and run:
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 ```
 
-Upgrading from 1.1.0 uses the same app identifier and database format. If you still use 1.0.x and want the option to go back, export a SQL backup from your old version before upgrading.
+Upgrading from 1.1.0 or 1.2.0 keeps the same application identifier and ledger format. If you still use 1.0.x and want the option to go back, export a SQL backup from your old version before upgrading.
 
 ## A month in CheckSub
 
@@ -53,6 +59,10 @@ CheckSub creates one all-day event per subscription per day, combining charges, 
 Export SQL from All Subscriptions to keep a backup or share it through AirDrop. Import validates the file before asking to replace the destination ledger. The app reads v1 and v2 backups and writes v2, including the calendar identifiers used across devices. Backups contain personal ledger details in plain text. A v1 backup edited in an older app before reimport may generate a different calendar identifier if a subscription name or first charge date changed.
 
 Medium and large desktop widgets show upcoming charges and expirations through the end of the month. The extension is included in `CheckSub.app/Contents/PlugIns/`. For this ad-hoc build, enable snapshot sharing in the **Ledger** menu, then add CheckSub from the macOS widget gallery. The snapshot in `~/Downloads/CheckSub Widget/upcoming-v1.json` contains subscription names and schedule rules. Disabling sharing clears the snapshot.
+
+The app shares your manual language choice in a separate `interface-language.txt` file in the same folder. It contains only `en` or `zh-Hans`. Choosing the system setting removes that file. If the extension cannot read the preference, it follows the system language. macOS controls when a placed widget refreshes. Its gallery, standard system menus, file pickers, and permission prompts use the macOS language.
+
+小组件在下次刷新时采用所选语言。若 macOS 阻止小组件读取共享目录，它会跟随系统语言。开启订阅排期共享后，小组件才能读取你的订阅名称和日期。
 
 **If the widget is blank:** check the widget-sharing dialog in CheckSub and run the sync action again. This also recreates an accidentally deleted snapshot. If macOS shows a Downloads permission for CheckSub in **System Settings → Privacy & Security → Files & Folders**, enable it and retry. A successful write by the app does not guarantee that macOS permits the extension to read it. On affected Macs, the app calendar remains available.
 

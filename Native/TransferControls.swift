@@ -48,19 +48,19 @@ enum TransferFont {
 enum TransferCopy {
     #if os(macOS)
     /// Mac convention: a button that opens a panel ends with an ellipsis.
-    static let importTitle = "Import…"
-    static let saveTitle = "Save…"
-    static let replaceNote = "Importing replaces the ledger on this Mac. You’ll be asked to confirm first."
-    static let exportNote = "This is a plain-text .sql file that includes subscription notes, payment methods and custom icons. Keep it safe. It isn’t shared automatically; you choose where to save it in the save panel."
-    static let saveHint = "Opens a save panel where you choose a location, such as the Downloads folder"
-    static let shareHint = "Opens the share menu or AirDrop so you choose who receives it"
+    static var importTitle: String { L10n.text("Import…", "导入…") }
+    static var saveTitle: String { L10n.text("Save…", "保存…") }
+    static var replaceNote: String { L10n.text("Importing replaces the ledger on this Mac. You’ll be asked to confirm first.", "导入会替换本机账本，替换前会再次确认。") }
+    static var exportNote: String { L10n.text("This is a plain-text .sql file that includes subscription notes, payment methods and custom icons. Keep it safe. It isn’t shared automatically; you choose where to save it in the save panel.", "这是明文 .sql 文件，含订阅备注、付款方式和自定义图标，请妥善保管。不会自动分享，保存位置由你在保存面板中选择。") }
+    static var saveHint: String { L10n.text("Opens a save panel where you choose a location, such as the Downloads folder", "打开保存面板，选择保存位置，例如「下载」文件夹") }
+    static var shareHint: String { L10n.text("Opens the share menu or AirDrop so you choose who receives it", "打开分享菜单或隔空投送，由你选择发送对象") }
     #else
-    static let importTitle = "Import"
-    static let saveTitle = "Save"
-    static let replaceNote = "Importing replaces the ledger on this device."
-    static let exportNote = "This is a plain-text .sql file that includes subscription notes, payment methods and custom icons. Keep it safe. It isn’t shared automatically; you save or share it yourself."
-    static let saveHint = "Choose where to save, such as the Files app or iCloud Drive"
-    static let shareHint = "Opens the system share sheet or AirDrop so you choose who receives it"
+    static var importTitle: String { L10n.text("Import", "导入") }
+    static var saveTitle: String { L10n.text("Save", "保存") }
+    static var replaceNote: String { L10n.text("Importing replaces the ledger on this device.", "导入将替换本机账本。") }
+    static var exportNote: String { L10n.text("This is a plain-text .sql file that includes subscription notes, payment methods and custom icons. Keep it safe. It isn’t shared automatically; you save or share it yourself.", "这是明文 .sql 文件，含订阅备注、付款方式和自定义图标，请妥善保管；不会自动分享，保存或分享需你手动点按。") }
+    static var saveHint: String { L10n.text("Choose where to save, such as the Files app or iCloud Drive", "选择保存位置，例如文件 App 或 iCloud 云盘") }
+    static var shareHint: String { L10n.text("Opens the system share sheet or AirDrop so you choose who receives it", "打开系统分享面板或隔空投送，由你选择发送对象") }
     #endif
 }
 
@@ -125,10 +125,10 @@ enum TransferIssue: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .emptyFile: return "The selected file is empty."
-        case .notAFile: return "The selected item isn’t a file."
-        case .cannotCreateTemp: return "Couldn’t create a temporary file. Check the available storage space."
-        case .exportMissing: return "The export file wasn’t created. Try again."
+        case .emptyFile: return L10n.text("The selected file is empty.", "所选文件是空的。")
+        case .notAFile: return L10n.text("The selected item isn’t a file.", "所选项目不是文件。")
+        case .cannotCreateTemp: return L10n.text("Couldn’t create a temporary file. Check the available storage space.", "无法创建临时文件，请检查设备可用空间。")
+        case .exportMissing: return L10n.text("The export file wasn’t created. Try again.", "导出文件没有生成，请重试。")
         }
     }
 }
@@ -149,7 +149,7 @@ enum TransferFiles {
     }
 
     static func sizeText(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US")))
+        bytes.formatted(.byteCount(style: .file).locale(L10n.language.locale))
     }
 
     /// 在后台线程调用。先取得 security-scoped 访问，再用 NSFileCoordinator 协调读取
@@ -274,8 +274,10 @@ final class TransferModel: ObservableObject {
     enum Busy: Equatable { case idle, reading, importing, exporting, saving }
     struct Notice: Identifiable, Equatable {
         let id = UUID()
-        let text: String
+        let message: () -> String
         let failed: Bool
+        var text: String { message() }
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     }
 
     @Published private(set) var busy = Busy.idle
@@ -299,7 +301,7 @@ final class TransferModel: ObservableObject {
     // MARK: Import
 
     func requestImport(demo: Bool) {
-        guard !demo else { return say("The sample ledger is read-only. Leave the sample ledger before importing.", failed: true) }
+        guard !demo else { return say(L10n.text("The sample ledger is read-only. Leave the sample ledger before importing.", "示例账本只读，请先退出示例再导入。"), failed: true) }
         guard !locked else { return }
         notice = nil
         importerShown = true
@@ -309,7 +311,7 @@ final class TransferModel: ObservableObject {
         importerShown = false
         switch result {
         case .failure(let error):
-            fail("Couldn’t open the selected file", error)
+            fail(L10n.text("Couldn’t open the selected file", "无法打开所选文件"), error)
         case .success(let urls):
             guard let url = urls.first, busy == .idle, staged == nil else { return }
             busy = .reading
@@ -323,7 +325,7 @@ final class TransferModel: ObservableObject {
                 } catch is CancellationError {
                     self?.cancelled()
                 } catch {
-                    self?.fail("Couldn’t read the selected file", error)
+                    self?.fail(L10n.text("Couldn’t read the selected file", "无法读取所选文件"), error)
                 }
             }
         }
@@ -345,12 +347,12 @@ final class TransferModel: ObservableObject {
             defer { TransferFiles.remove(item.directory) }
             do {
                 try await store.importSQL(from: item.file)
-                self?.finish("Ledger replaced with “" + item.name + "”.", failed: false)
+                self?.finish(L10n.text("Ledger replaced with “" + item.name + "”.", "已用「" + item.name + "」替换账本。"), failed: false)
             } catch is CancellationError {
                 await store.refresh()
-                self?.cancelled("Import canceled. The current ledger was reloaded.")
+                self?.cancelled(L10n.text("Import canceled. The current ledger was reloaded.", "导入已取消，已重新载入当前账本。"))
             } catch {
-                self?.fail("Import failed. Your existing ledger was kept", error)
+                self?.fail(L10n.text("Import failed. Your existing ledger was kept", "导入失败，现有账本已保留"), error)
             }
         }
     }
@@ -358,7 +360,7 @@ final class TransferModel: ObservableObject {
     // MARK: Export
 
     func requestExport(from store: LedgerStore) {
-        guard !store.demo else { return say("The sample ledger doesn’t contain your data. Leave the sample ledger before exporting.", failed: true) }
+        guard !store.demo else { return say(L10n.text("The sample ledger doesn’t contain your data. Leave the sample ledger before exporting.", "示例账本不含你的数据，请先退出示例再导出。"), failed: true) }
         guard !locked else { return }
         notice = nil
         busy = .exporting
@@ -377,7 +379,7 @@ final class TransferModel: ObservableObject {
                 self?.cancelled()
             } catch {
                 if let produced { TransferFiles.discardExport(produced) }
-                self?.fail("Export failed", error)
+                self?.fail(L10n.text("Export failed", "导出失败"), error)
             }
         }
     }
@@ -406,7 +408,7 @@ final class TransferModel: ObservableObject {
         guard (try? TransferFiles.validateExport(item.file)) != nil else {
             exported = nil
             if let old = lease.replace(with: nil) { TransferFiles.discardExport(old) }
-            return say("The export file no longer exists. Export again.", failed: true)
+            return say(L10n.text("The export file no longer exists. Export again.", "导出文件已不存在，请重新导出。"), failed: true)
         }
         notice = nil
         exporterShown = true
@@ -418,8 +420,8 @@ final class TransferModel: ObservableObject {
     func saveFinished(_ result: Result<URL, Error>) {
         exporterShown = false
         switch result {
-        case .success(let url): say("Saved to “\(url.lastPathComponent)”.", failed: false)
-        case .failure(let error): fail("Save failed", error)
+        case .success(let url): say(L10n.text("Saved to “\(url.lastPathComponent)”.", "已保存到「\(url.lastPathComponent)」。"), failed: false)
+        case .failure(let error): fail(L10n.text("Save failed", "保存失败"), error)
         }
     }
 
@@ -428,7 +430,7 @@ final class TransferModel: ObservableObject {
     #if os(macOS)
     private func presentSavePanel(for item: ExportedFile) {
         let panel = NSSavePanel()
-        panel.title = "Save Ledger Export"
+        panel.title = L10n.text("Save Ledger Export", "保存账本导出")
         panel.allowedContentTypes = [.checkSubSQL]
         panel.nameFieldStringValue = item.name
         panel.canCreateDirectories = true
@@ -446,9 +448,9 @@ final class TransferModel: ObservableObject {
         job = Task { [weak self] in
             do {
                 try await TransferModel.background { try TransferFiles.saveCopy(item.file, to: target) }
-                self?.finish("Saved to “\(target.lastPathComponent)”.", failed: false)
+                self?.finish(L10n.text("Saved to “\(target.lastPathComponent)”.", "已保存到「\(target.lastPathComponent)」。"), failed: false)
             } catch {
-                self?.fail("Save failed", error)
+                self?.fail(L10n.text("Save failed", "保存失败"), error)
             }
         }
     }
@@ -456,14 +458,19 @@ final class TransferModel: ObservableObject {
 
     // MARK: Helpers
 
-    private func say(_ text: String, failed: Bool) { notice = Notice(text: text, failed: failed) }
-    private func finish(_ text: String, failed: Bool) { busy = .idle; say(text, failed: failed) }
-    private func cancelled(_ text: String = "Canceled. Your ledger wasn’t changed.") { finish(text, failed: false) }
+    private func say(_ text: @escaping @autoclosure () -> String, failed: Bool) {
+        notice = Notice(message: text, failed: failed)
+    }
+    private func finish(_ text: @escaping @autoclosure () -> String, failed: Bool) {
+        busy = .idle
+        say(text(), failed: failed)
+    }
+    private func cancelled(_ text: @escaping @autoclosure () -> String = L10n.text("Canceled. Your ledger wasn’t changed.", "已取消，账本没有改动。")) { finish(text(), failed: false) }
 
-    private func fail(_ lead: String, _ error: Error) {
+    private func fail(_ lead: @escaping @autoclosure () -> String, _ error: Error) {
         busy = .idle
         if (error as? CocoaError)?.code == .userCancelled { return }
-        say(lead + ": " + error.localizedDescription, failed: true)
+        say(lead() + L10n.text(": ", "：") + error.localizedDescription, failed: true)
     }
 
     /// 在后台线程执行阻塞工作；任务被取消时转发给内部任务。
@@ -519,10 +526,10 @@ struct TransferControls: View {
     var body: some View {
         card
             .modifier(SavePresenter(model: model))
-            .confirmationDialog("Replace the Current Ledger?", isPresented: confirmShown, titleVisibility: .visible, presenting: model.staged) { item in
-                Button("Replace Ledger and Import", role: .destructive) { model.confirmImport(item, into: store) }
+            .confirmationDialog(L10n.text("Replace the Current Ledger?", "替换当前账本？"), isPresented: confirmShown, titleVisibility: .visible, presenting: model.staged) { item in
+                Button(L10n.text("Replace Ledger and Import", "替换账本并导入"), role: .destructive) { model.confirmImport(item, into: store) }
                     .accessibilityIdentifier("transfer.confirm")
-                Button("Cancel", role: .cancel) { model.discardStaged() }
+                Button(L10n.text("Cancel", "取消"), role: .cancel) { model.discardStaged() }
             } message: { item in
                 Text(confirmMessage(item))
             }
@@ -566,7 +573,7 @@ struct TransferControls: View {
 
     private func confirmMessage(_ item: StagedImport) -> String {
         let size = TransferFiles.sizeText(item.bytes)
-        return "This replaces all existing subscriptions, notes, payment methods and custom icons with the contents of “\(item.name)” (\(size)). This can’t be undone. If the file isn’t valid, your ledger won’t change."
+        return L10n.text("This replaces all existing subscriptions, notes, payment methods and custom icons with the contents of “\(item.name)” (\(size)). This can’t be undone. If the file isn’t valid, your ledger won’t change.", "将用「\(item.name)」（\(size)）替换现有全部订阅、备注、付款方式和自定义图标，无法撤销。文件无效时现有账本不会改动。")
     }
 
     private var confirmShown: Binding<Bool> {
@@ -594,7 +601,7 @@ struct TransferControls: View {
             .disabled(model.locked)
             .accessibilityIdentifier("transfer.import")
             .help(TransferCopy.replaceNote)
-            .accessibilityHint("Choose a .sql file. You’ll confirm before the ledger is replaced")
+            .accessibilityHint(L10n.text("Choose a .sql file. You’ll confirm before the ledger is replaced", "选择 .sql 文件；替换账本前会先让你确认"))
             .fileImporter(isPresented: $model.importerShown,
                           allowedContentTypes: TransferFiles.importTypes,
                           allowsMultipleSelection: false,
@@ -604,26 +611,26 @@ struct TransferControls: View {
                 #if os(macOS)
                 HStack(spacing: 6) {
                     MacGlyph(kind: .exportTray, size: 16)
-                    Text("Export")
+                    Text(L10n.text("Export", "导出"))
                 }
                 #else
-                Label("Export", systemImage: "tray.and.arrow.up")
+                Label(L10n.text("Export", "导出"), systemImage: "tray.and.arrow.up")
                 #endif
             }
             .disabled(model.locked)
             .accessibilityIdentifier("transfer.export")
-            .help("Export as a plain-text .sql file. It isn’t shared automatically.")
-            .accessibilityHint("Creates a .sql file with notes, payment methods and custom icons. It isn’t shared automatically")
+            .help(L10n.text("Export as a plain-text .sql file. It isn’t shared automatically.", "导出为明文 .sql 文件，不会自动分享。"))
+            .accessibilityHint(L10n.text("Creates a .sql file with notes, payment methods and custom icons. It isn’t shared automatically", "生成包含备注、付款方式和自定义图标的 .sql 文件，不会自动分享"))
         }
         .buttonStyle(TransferButtonStyle())
     }
 
     private var progressText: String {
         switch model.busy {
-        case .reading: return "Reading file…"
-        case .importing: return "Importing. Don’t quit…"
-        case .exporting: return "Creating export file…"
-        case .saving: return "Saving…"
+        case .reading: return L10n.text("Reading file…", "正在读取文件…")
+        case .importing: return L10n.text("Importing. Don’t quit…", "正在导入，请勿退出…")
+        case .exporting: return L10n.text("Creating export file…", "正在生成导出文件…")
+        case .saving: return L10n.text("Saving…", "正在保存…")
         case .idle: return ""
         }
     }
@@ -634,7 +641,7 @@ struct TransferControls: View {
             Text(progressText).font(TransferFont.body)
             Spacer(minLength: 0)
             if model.canCancel {
-                Button("Cancel") { model.cancel() }
+                Button(L10n.text("Cancel", "取消")) { model.cancel() }
                     .buttonStyle(TransferButtonStyle(expands: false, secondary: true))
                     .accessibilityIdentifier("transfer.cancel")
             }
@@ -644,7 +651,7 @@ struct TransferControls: View {
 
     private func exportRow(_ file: ExportedFile) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: "Created \(file.name) (\(TransferFiles.sizeText(file.bytes)))")
+            Text(verbatim: L10n.text("Created \(file.name) (\(TransferFiles.sizeText(file.bytes)))", "已生成 \(file.name)（\(TransferFiles.sizeText(file.bytes))）"))
                 .font(TransferFont.body)
                 .lineLimit(2)
             Text(TransferCopy.exportNote)
@@ -667,9 +674,9 @@ struct TransferControls: View {
                 .accessibilityHint(TransferCopy.saveHint)
             ShareLink(item: file.file, preview: SharePreview(file.name)) {
                 #if os(macOS)
-                HStack(spacing: 6) { MacGlyph(kind: .exportTray, size: 16); Text("Share") }
+                HStack(spacing: 6) { MacGlyph(kind: .exportTray, size: 16); Text(L10n.text("Share", "分享")) }
                 #else
-                Label("Share", systemImage: "square.and.arrow.up")
+                Label(L10n.text("Share", "分享"), systemImage: "square.and.arrow.up")
                 #endif
             }
             .buttonStyle(TransferButtonStyle(secondary: true))
@@ -677,14 +684,14 @@ struct TransferControls: View {
             .accessibilityHint(TransferCopy.shareHint)
             Button { model.dismissExport() } label: {
                 #if os(macOS)
-                HStack(spacing: 6) { MacGlyph(kind: .check, size: 16); Text("Done") }
+                HStack(spacing: 6) { MacGlyph(kind: .check, size: 16); Text(L10n.text("Done", "完成")) }
                 #else
-                Text("Done")
+                Text(L10n.text("Done", "完成"))
                 #endif
             }
                 .buttonStyle(TransferButtonStyle(secondary: true))
                 .accessibilityIdentifier("transfer.done")
-                .accessibilityHint("Deletes this temporary export file")
+                .accessibilityHint(L10n.text("Deletes this temporary export file", "删除这个临时导出文件"))
         }
         .buttonStyle(TransferButtonStyle())
         .disabled(model.locked)
@@ -698,7 +705,7 @@ struct TransferControls: View {
             Text(notice.text).font(TransferFont.body).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             #if os(macOS)
-            MacIconAction(kind: .clear, label: "Dismiss Message", help: "Dismiss Message") { model.clearNotice() }
+            MacIconAction(kind: .clear, label: L10n.text("Dismiss Message", "关闭提示"), help: L10n.text("Dismiss Message", "关闭提示")) { model.clearNotice() }
                 .accessibilityIdentifier("transfer.dismissNotice")
             #else
             Button { model.clearNotice() } label: {
@@ -708,7 +715,7 @@ struct TransferControls: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss Message")
+            .accessibilityLabel(L10n.text("Dismiss Message", "关闭提示"))
             .accessibilityIdentifier("transfer.dismissNotice")
             #endif
         }

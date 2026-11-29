@@ -13,6 +13,8 @@ from ledger import (Problem, calendar_events, create_category, create_custom_log
                     delete_subscription, initialize, refresh_rates, save_payment, save_subscription,
                     selected_month)
 from logo_store import list_brands, read_library
+import i18n
+from i18n import T, current, pinned, using
 
 class RateUpdater:
     def __init__(self, db_path):
@@ -25,11 +27,12 @@ class RateUpdater:
 
     def automatic(self):
         if time.time() >= self.retry_after and self.lock.acquire(blocking=False):
-            threading.Thread(target=self._background, daemon=True).start()
+            threading.Thread(target=self._background, args=(current(),), daemon=True).start()
 
-    def _background(self):
+    def _background(self, language):
         try:
-            self._refresh()
+            with using(language):
+                self._refresh()
         except Problem:
             pass
         finally:
@@ -58,7 +61,7 @@ def mutate(db, method, route, data):
         db.execute("PRAGMA synchronous=FULL")
         busy, frames, written = db.execute("PRAGMA main.wal_checkpoint(FULL)").fetchone()
         if busy or written != frames:
-            raise Problem("Another window is updating this ledger. Try Save Now again.", 503)
+            raise Problem(T("Another window is updating this ledger. Try Save Now again."), 503)
         return 200, {"saved_at": int(time.time())}
     if route == "/api/categories":
         if method == "POST":
@@ -90,8 +93,18 @@ def mutate(db, method, route, data):
         if method == "DELETE":
             delete_subscription(db, item_id, data)
             return 200, {"ok": True}
-    raise Problem("Unknown request.", 404)
+    raise Problem(T("Unknown request."), 404)
 
+def set_ui_language(language):
+    """Select the interface language (en or zh-Hans) for later calls; returns JSON bytes like api()."""
+    try:
+        status, result = 200, {"language": i18n.set_language(language)}
+    except ValueError:
+        status, result = 400, {"error": T("Unsupported interface language.")}
+    return json.dumps({"status": status, "payload": result}, ensure_ascii=False).encode()
+
+
+@pinned
 def start(directory):
     global ledger_path, updater
     ledger_path = Path(directory) / "ledger.sqlite3"
@@ -99,6 +112,7 @@ def start(directory):
     updater = RateUpdater(ledger_path)
 
 
+@pinned
 def api(method, target, body):
     try:
         url = urlsplit(target)
@@ -114,7 +128,7 @@ def api(method, target, body):
             status = 200
         elif method == "GET" and url.path == "/api/calendar":
             if demo:
-                raise Problem("Switch to your own ledger to add events to Calendar.", 403)
+                raise Problem(T("Switch to your own ledger to add events to Calendar."), 403)
             month = selected_month(query.get("month", [None])[0], date.today())
             with database(ledger_path) as db:
                 result = calendar_events(db, month)
@@ -127,13 +141,13 @@ def api(method, target, body):
                 status = 200
         elif method in {"POST", "PUT", "DELETE"}:
             if demo:
-                raise Problem("The sample ledger is read-only.", 403)
+                raise Problem(T("The sample ledger is read-only."), 403)
             limit = 1410000 if url.path == "/api/brands/custom" else 16384
             if len(body.encode()) > limit:
-                raise Problem("This request is too large.", 413)
+                raise Problem(T("This request is too large."), 413)
             data = json.loads(body)
             if not isinstance(data, dict):
-                raise Problem("Invalid request.")
+                raise Problem(T("Invalid request."))
             if (method, url.path) == ("POST", "/api/rates/refresh"):
                 updater.manual()
                 status, result = 200, {"ok": True}
@@ -141,11 +155,11 @@ def api(method, target, body):
                 with database(ledger_path) as db:
                     status, result = mutate(db, method, url.path, data)
         else:
-            raise Problem("Unknown request.", 404)
+            raise Problem(T("Unknown request."), 404)
     except Problem as error:
         status, result = error.status, {"error": str(error)}
     except sqlite3.Error:
-        status, result = 503, {"error": "The local ledger is temporarily unavailable. Try again."}
+        status, result = 503, {"error": T("The local ledger is temporarily unavailable. Try again.")}
     return json.dumps({"status": status, "payload": result}, ensure_ascii=False).encode()
 
 
@@ -183,19 +197,21 @@ def artwork(path, appearance):
 
 
 
+@pinned
 def export_sql(path):
     from transfer import export_sql as write
     try:
         write(ledger_path, path)
     except (sqlite3.OperationalError, OSError) as error:
-        raise Problem("The SQL backup could not be written. Check the available disk space and try again.") from error
+        raise Problem(T("The SQL backup could not be written. Check the available disk space and try again.")) from error
 
 
+@pinned
 def import_sql(path):
     from transfer import restore
     try:
         restore(ledger_path, path)
     except OSError as error:
-        raise Problem("The selected file could not be read. Download it to this Mac and try again.") from error
+        raise Problem(T("The selected file could not be read. Download it to this Mac and try again.")) from error
     except sqlite3.OperationalError as error:
-        raise Problem("The ledger could not be updated. Check the available disk space or try again later.") from error
+        raise Problem(T("The ledger could not be updated. Check the available disk space or try again later.")) from error

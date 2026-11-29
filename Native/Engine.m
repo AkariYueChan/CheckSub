@@ -39,6 +39,22 @@ static PyMethodDef methods[] = {{"get_quote", getQuote, METH_O, NULL}, {NULL, NU
 static struct PyModuleDef network = {PyModuleDef_HEAD_INIT, "checksub_network", NULL, -1, methods};
 static PyObject *openNetwork(void) { return PyModule_Create(&network); }
 
+static NSString *uiLanguage;
+
+/// Wording follows the language last pushed with set_ui_language. Before that, the preferred languages decide.
+static NSString *engineText(NSString *english, NSString *chinese) {
+    NSString *code;
+    @synchronized (NSObject.class) { code = uiLanguage; }
+    if (code.length == 0) {
+        code = @"en";
+        for (NSString *identifier in NSLocale.preferredLanguages) {
+            if ([identifier hasPrefix:@"zh"]) { code = @"zh-Hans"; break; }
+            if ([identifier hasPrefix:@"en"]) break;
+        }
+    }
+    return [code isEqualToString:@"zh-Hans"] ? chinese : english;
+}
+
 static NSError *engineError(NSString *message) {
     return [NSError errorWithDomain:@"CheckSub.Ledger" code:1 userInfo:@{NSLocalizedDescriptionKey:message}];
 }
@@ -47,7 +63,7 @@ static NSError *pythonError(void) {
     PyObject *exception = PyErr_GetRaisedException();
     PyObject *description = exception ? PyObject_Str(exception) : NULL;
     const char *message = description ? PyUnicode_AsUTF8(description) : NULL;
-    NSError *result = engineError(message ? @(message) : @"Couldn't open the local ledger.");
+    NSError *result = engineError(message ? @(message) : engineText(@"Couldn’t open the local ledger.", @"无法打开本机账本。"));
     Py_XDECREF(description);
     Py_XDECREF(exception);
     return result;
@@ -55,6 +71,9 @@ static NSError *pythonError(void) {
 
 @implementation LedgerEngine
 + (NSData *)call:(NSString *)operation arguments:(NSArray<NSString *> *)arguments error:(NSError **)error {
+    if ([operation isEqualToString:@"set_ui_language"] && arguments.firstObject.length > 0) {
+        @synchronized (NSObject.class) { uiLanguage = [arguments.firstObject copy]; }
+    }
     static dispatch_once_t once;
     static NSError *failure;
     static PyObject *backend;
@@ -72,13 +91,13 @@ static NSError *pythonError(void) {
         config.use_system_logger = 1;
 #endif
         if (PyImport_AppendInittab("checksub_network", openNetwork) < 0) {
-            failure = engineError(@"Couldn't initialize the exchange-rate module.");
+            failure = engineError(engineText(@"Couldn’t initialize the exchange-rate module.", @"无法初始化汇率模块。"));
         } else if (!PyStatus_Exception(status)) {
             NSString *home = [resources stringByAppendingPathComponent:@"python"];
             status = PyConfig_SetBytesString(&config, &config.home, home.fileSystemRepresentation);
             if (!PyStatus_Exception(status)) status = Py_InitializeFromConfig(&config);
         }
-        if (PyStatus_Exception(status)) failure = engineError(status.err_msg ? @(status.err_msg) : @"The runtime failed to start.");
+        if (PyStatus_Exception(status)) failure = engineError(status.err_msg ? @(status.err_msg) : engineText(@"The runtime failed to start.", @"运行库启动失败。"));
         PyConfig_Clear(&config);
         if (failure) return;
         PyObject *app = PyUnicode_DecodeFSDefault([resources stringByAppendingPathComponent:@"App"].fileSystemRepresentation);
