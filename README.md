@@ -1,5 +1,7 @@
 # CheckSub for Mac
 
+**English** · [简体中文](README.zh-CN.md)
+
 CheckSub is a local subscription ledger for macOS. See what is due each month, which card or wallet will be charged, and what it all costs in one display currency. The same Mac app includes English and Simplified Chinese.
 
 **Version 1.3.0 · Apple Silicon · macOS 26 or later**
@@ -9,8 +11,6 @@ CheckSub is a local subscription ledger for macOS. See what is due each month, w
 ## Language · 界面语言
 
 CheckSub starts in your preferred supported macOS language. Open **CheckSub → Settings…** (⌘,) and choose **Follow System**, **简体中文**, or **English**. This preference belongs to this Mac. Subscription names, categories, notes and payment details retain the text you entered.
-
-首次启动会跟随系统语言。按 **⌘,** 打开设置，可在「跟随系统」「简体中文」和「English」之间切换。中英文共用同一个账本，升级后可以直接使用原有订阅。
 
 ## Install
 
@@ -41,7 +41,7 @@ The screenshots below show the native app running on a Mac with sample subscript
 
 </details>
 
-Press **⌘N** to add a subscription. Choose a monthly, quarterly, annual, or custom cycle such as every 45 days. Set the first charge date, then optionally add an end date, reminder dates, category, icon, and payment method. The form saves automatically when the required fields are valid.
+Press **⌘N** to add a subscription. For recurring subscriptions, choose a monthly, quarterly, annual, or custom cycle such as every 45 days. Set the first charge date and an optional end date. For prepaid subscriptions, enter the payment date and end date. You can also add reminder dates, a category, an icon, and a payment method. The form saves automatically when the required fields are valid.
 
 - **Monthly totals** reflect the dates charges fall due. A quarterly or annual charge appears in its scheduled month. A prepaid subscription can contribute its full price to the payment month or simply stay visible until it expires.
 - **Payment methods** include bank cards, Apple Pay, Alipay, WeChat Pay, PayPal, and gift cards. Apple Pay can be saved on its own or with a funding card and its last four digits.
@@ -56,13 +56,15 @@ CheckSub creates one all-day event per subscription per day, combining charges, 
 
 ## Backups and widgets
 
-Export SQL from All Subscriptions to keep a backup or share it through AirDrop. Import validates the file before asking to replace the destination ledger. The app reads v1 and v2 backups and writes v2, including the calendar identifiers used across devices. Backups contain personal ledger details in plain text. A v1 backup edited in an older app before reimport may generate a different calendar identifier if a subscription name or first charge date changed.
+### SQL backups
 
-Medium and large desktop widgets show upcoming charges and expirations through the end of the month. The extension is included in `CheckSub.app/Contents/PlugIns/`. For this ad-hoc build, enable snapshot sharing in the **Ledger** menu, then add CheckSub from the macOS widget gallery. The snapshot in `~/Downloads/CheckSub Widget/upcoming-v1.json` contains subscription names and schedule rules. Disabling sharing clears the snapshot.
+Export SQL from All Subscriptions to keep a backup or share it through AirDrop. To import, choose a backup file and confirm the replacement. CheckSub validates the backup before replacing the local ledger. The app reads v1 and v2 backups and writes v2, including the calendar identifiers used across devices. Backups contain personal ledger details in plain text. A v1 backup edited in an older app before reimport may generate a different calendar identifier if a subscription name or first charge date changed.
+
+### Desktop widgets
+
+Medium and large desktop widgets show upcoming charges and expirations through the end of the month. The extension is included in `CheckSub.app/Contents/PlugIns/`. For this ad-hoc build, open **Ledger → Desktop Widget…**, click **Turn On Local Widget**, then add CheckSub from the macOS widget gallery. The snapshot in `~/Downloads/CheckSub Widget/upcoming-v1.json` contains subscription names and schedule rules. Disabling sharing clears the snapshot.
 
 The app shares your manual language choice in a separate `interface-language.txt` file in the same folder. It contains only `en` or `zh-Hans`. Choosing the system setting removes that file. If the extension cannot read the preference, it follows the system language. macOS controls when a placed widget refreshes. Its gallery, standard system menus, file pickers, and permission prompts use the macOS language.
-
-小组件在下次刷新时采用所选语言。若 macOS 阻止小组件读取共享目录，它会跟随系统语言。开启订阅排期共享后，小组件才能读取你的订阅名称和日期。
 
 **If the widget is blank:** check the widget-sharing dialog in CheckSub and run the sync action again. This also recreates an accidentally deleted snapshot. If macOS shows a Downloads permission for CheckSub in **System Settings → Privacy & Security → Files & Folders**, enable it and retry. A successful write by the app does not guarantee that macOS permits the extension to read it. On affected Macs, the app calendar remains available.
 
