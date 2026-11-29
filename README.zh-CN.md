@@ -26,20 +26,20 @@ shasum -a 256 -c SHA256SUMS
 
 ## 查看和管理每月订阅
 
-以下截图来自 Mac 上运行的原生应用，使用示例订阅和英文界面。
+以下是早期 Mac 版本的简体中文实机截图。「纵览」里的 4 笔示例扣款合计 208 元。在「全部」按「创作工具」筛选后，可以看到 3 项订阅。
 
-![纵览页面展示本月计划扣款、分类占比、月历和扣款明细](docs/images/demo-overview.png)
+![纵览页面展示本月计划扣款、分类占比、月历和扣款明细](docs/images/zh-CN/demo-overview.png)
 
-![深色模式的全部订阅页面，包含筛选条件、付款方式和编辑、删除按钮](docs/images/demo-subscriptions.png)
+![深色模式的全部订阅页面，包含筛选条件、付款方式和编辑、删除按钮](docs/images/zh-CN/demo-subscriptions.png)
 
 <details>
 <summary>查看新增订阅和付款方式的表单截图</summary>
 
-![新增每月 68 元人民币的 Netflix 订阅](docs/images/subscription.png)
+![新增每月 68 元人民币的 Netflix 订阅](docs/images/zh-CN/subscription.png)
 
-![每 45 天配送一次咖啡豆，并设置到期日](docs/images/demo-custom-cycle.png)
+![每 45 天配送一次咖啡豆，并设置到期日](docs/images/zh-CN/demo-custom-cycle.png)
 
-![示例付款方式使用尾号 2468 的 JCB 卡](docs/images/payment.png)
+![示例付款方式使用尾号 2468 的 JCB 卡](docs/images/zh-CN/payment.png)
 
 </details>
 
