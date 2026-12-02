@@ -10,6 +10,9 @@ import WidgetKit
 @main
 #endif
 struct CheckSubWidgets: WidgetBundle {
+    #if os(macOS) && !CHECKSUB_WIDGET_TESTS
+    init() { _ = WidgetInstallationWatch.current }
+    #endif
     var body: some Widget { UpcomingWidget() }
 }
 
@@ -24,6 +27,37 @@ struct UpcomingWidget: Widget {
         .contentMarginsDisabled()
     }
 }
+
+#if os(macOS)
+/// WidgetKit can keep the read-only extension alive across a Finder replacement.
+/// Retire only this process when its installed bundle moves away; the next request loads the new binary.
+enum WidgetInstallationWatch {
+    static let current: [DispatchSourceFileSystemObject] = {
+        let bundle = Bundle.main
+        guard bundle.bundleURL.pathExtension == "appex", let executable = bundle.executableURL else { return [] }
+        let app = bundle.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        guard app.pathExtension == "app" else { return [] }
+        return [app, executable].compactMap { watchReplacement(of: $0) { exit(EXIT_SUCCESS) } }
+    }()
+
+    static func watchReplacement(of url: URL, retired: @escaping () -> Void) -> DispatchSourceFileSystemObject? {
+        let fd = open(url.path, O_EVTONLY | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.rename, .delete, .revoke],
+                                                               queue: .global(qos: .utility))
+        source.setEventHandler {
+            var original = stat(), installed = stat()
+            if fstat(fd, &original) == 0 &&
+                (stat(url.path, &installed) != 0 || original.st_ino != installed.st_ino || original.st_dev != installed.st_dev) {
+                retired()
+            }
+        }
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        return source
+    }
+}
+#endif
 
 // MARK: - Timeline
 
@@ -66,11 +100,14 @@ struct UpcomingProvider: TimelineProvider {
         let now = clock()
         let rules = readRules()
         let language = readLanguage()
-        let today = CivilDate.today(now: now, timeZone: timeZone)
-        // One entry per local midnight through the first day of next month, then reload.
-        let midnights = today.lastDayOfMonth.epochDay - today.epochDay + 1
-        let entries = Upcoming.entryDates(from: now, count: midnights, timeZone: timeZone).map { Self.live(at: $0, rules: rules, timeZone: timeZone, language: language) }
-        return Timeline(entries: entries, policy: rules == nil ? .after(now.addingTimeInterval(30 * 60)) : .atEnd)
+        guard let rules else {
+            let missing = Self.live(at: now, rules: nil, timeZone: timeZone, language: language)
+            return Timeline(entries: [missing], policy: .after(now.addingTimeInterval(30 * 60)))
+        }
+        // A delayed reload at month end must still have entries for the following days.
+        let dates = Upcoming.entryDates(from: now, count: 7, timeZone: timeZone)
+        let entries = dates.map { Self.live(at: $0, rules: rules, timeZone: timeZone, language: language) }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(24 * 3600)))
     }
 
     static func live(at date: Date, rules: [WidgetRule]?, timeZone: TimeZone = .current, language: LedgerLanguage = .system) -> UpcomingEntry {
@@ -605,7 +642,7 @@ private struct LargeUpcoming: View {
                 .font(Scale.kind)
                 .foregroundStyle(fullColor ? tint : .secondary)
                 .widgetAccentable(accentable)
-            Text("\(value)")
+            Text(verbatim: value.formatted(.number.locale(copy.language.locale)))
                 .font(Scale.stripValue)
                 .monospacedDigit()
         }

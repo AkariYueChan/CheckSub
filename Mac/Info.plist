@@ -19,9 +19,11 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.3.0</string>
+	<string>1.3.1</string>
 	<key>CFBundleVersion</key>
-	<string>14</string>
+	<string>16</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Allow CheckSub and its desktop widget to share subscription names and dates in the CheckSub Widget folder in Downloads.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Add subscription events for the selected month to your default calendar and check for existing CheckSub events to avoid duplicates.</string>
 	<key>LSApplicationCategoryType</key>

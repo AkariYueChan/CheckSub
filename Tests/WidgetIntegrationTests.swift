@@ -10,6 +10,20 @@ final class WidgetIntegrationTests: XCTestCase {
         try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
     }
 
+    func testReplacingInstalledBundleRetiresOnlyOldWidgetProcess() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let app = dir.appendingPathComponent("Installed.app")
+        let update = dir.appendingPathComponent("Update.app")
+        for url in [app, update] { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false) }
+        let retired = expectation(description: "existing widget worker observes atomic replacement")
+        let watch = try XCTUnwrap(WidgetInstallationWatch.watchReplacement(of: app) { retired.fulfill() })
+        defer { watch.cancel() }
+        XCTAssertEqual(renameatx_np(AT_FDCWD, update.path, AT_FDCWD, app.path, UInt32(RENAME_SWAP)), 0)
+        wait(for: [retired], timeout: 3)
+    }
+
     func testGallerySnapshotNeverReadsTheLedger() throws {
         let date = try instant("2028-02-29T12:00:00Z")
         for zoneID in ["Pacific/Kiritimati", "Etc/GMT+12"] {
@@ -67,26 +81,47 @@ final class WidgetIntegrationTests: XCTestCase {
         let rules = [WidgetRule(id: 1, name: "Today", cycle: "monthly", renewal_date: "2027-12-31", end_date: "2027-12-31"),
                      WidgetRule(id: 2, name: "Tomorrow", cycle: "monthly", renewal_date: "2028-01-01")]
         let timeline = UpcomingProvider(clock: { start }, readRules: { rules }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
-        XCTAssertEqual(timeline.policy, .atEnd)
-        XCTAssertEqual(timeline.entries.map(\.date), [start, try instant("2027-12-31T16:00:00Z")])
-        XCTAssertEqual(timeline.entries.map { $0.events?.map(\.name) }, [["Today"], ["Tomorrow"]])
-        XCTAssertEqual(timeline.entries.map { $0.today.iso }, ["2027-12-31", "2028-01-01"])
+        XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(24 * 3600)))
+        XCTAssertEqual(timeline.entries.prefix(2).map(\.date), [start, try instant("2027-12-31T16:00:00Z")])
+        XCTAssertEqual(timeline.entries.prefix(2).map { $0.events?.map(\.name) }, [["Today"], ["Tomorrow"]])
+        XCTAssertEqual(timeline.entries.prefix(2).map { $0.today.iso }, ["2027-12-31", "2028-01-01"])
+    }
+
+    func testMonthEndTimelineStillHasDecemberThirdWithoutAnotherReload() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Singapore"))
+        let start = try instant("2026-11-30T12:00:00Z")
+        let rules = [WidgetRule(id: 1, name: "First", cycle: "monthly", renewal_date: "2026-12-01"),
+                     WidgetRule(id: 2, name: "Fourth", cycle: "monthly", renewal_date: "2026-12-04")]
+        let provider = UpcomingProvider(clock: { start }, readRules: { rules }, timeZone: zone)
+        let timeline = provider.timeline(preview: false)
+        let wake = try instant("2026-12-02T17:00:00Z")
+        let entry = try XCTUnwrap(timeline.entries.last { $0.date <= wake })
+        XCTAssertEqual(entry.today.iso, "2026-12-03")
+        XCTAssertEqual(entry.events?.map(\.name), ["Fourth"])
+        XCTAssertEqual(timeline.entries.last?.today.iso, "2026-12-07")
+    }
+
+    func testUnreadableScheduleRetriesWithoutShowingOldSubscriptions() throws {
+        let start = try instant("2026-11-30T12:00:00Z")
+        let timeline = UpcomingProvider(clock: { start }, readRules: { nil }).timeline(preview: false)
+        XCTAssertEqual(timeline.entries.count, 1)
+        XCTAssertNil(timeline.entries.first?.events)
+        XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(30 * 60)))
     }
 
     func testTimelineAcrossDSTUsesEveryLocalDateExactlyOnce() throws {
         let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
-        for (iso, hours, end) in [("2026-03-08T08:00:00Z", 23, "2026-04-01"),
-                                  ("2026-11-01T07:00:00Z", 25, "2026-12-01")] {
+        for (iso, hours) in [("2026-03-08T08:00:00Z", 23),
+                                  ("2026-11-01T07:00:00Z", 25)] {
             let start = try instant(iso)
-            let timeline = UpcomingProvider(clock: { start }, readRules: { nil }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
-            XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(30 * 60)))
+            let timeline = UpcomingProvider(clock: { start }, readRules: { [] }, timeZone: zone, readLanguage: { .english }).timeline(preview: false)
+            XCTAssertEqual(timeline.policy, .after(start.addingTimeInterval(24 * 3600)))
             let entries = timeline.entries
             let first = try XCTUnwrap(entries.first)
             let second = try XCTUnwrap(entries.dropFirst().first)
-            let lastDay = try XCTUnwrap(CivilDate(end))
             XCTAssertEqual(first.date, start)
-            XCTAssertEqual(entries.map { $0.today.epochDay }, Array(first.today.epochDay...lastDay.epochDay))
-            XCTAssertTrue(entries.allSatisfy { $0.source == .live && $0.events == nil })
+            XCTAssertEqual(entries.map { $0.today.epochDay }, Array(first.today.epochDay...(first.today.epochDay + 7)))
+            XCTAssertTrue(entries.allSatisfy { $0.source == .live && $0.events == [] })
             XCTAssertEqual(second.date.timeIntervalSince(first.date), Double(hours * 3600))
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone

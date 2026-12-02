@@ -1,1 +1,2 @@
 "NSCalendarsFullAccessUsageDescription" = "将所选月份的订阅事项添加到默认日历，并检查已有的 CheckSub 日程，以免重复添加。";
+"NSDownloadsFolderUsageDescription" = "允许 CheckSub 和桌面小组件通过「下载」中的 CheckSub Widget 文件夹共享订阅名称和日期。";

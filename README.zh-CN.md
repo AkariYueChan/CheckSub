@@ -4,9 +4,11 @@
 
 CheckSub 是一款把订阅账本保存在 Mac 本机的应用。打开「纵览」，就能看到本月有哪些订阅要扣费、从哪张卡或哪个钱包付款，以及按所选币种折算的总金额。简体中文和英文共用同一个应用、同一本账。
 
-**版本 1.3.0 · 适用于 Apple 芯片 Mac · 需要 macOS 26 或更高版本**
+**版本 1.3.1 · 构建 16 · 适用于 Apple 芯片 Mac · 需要 macOS 26 或更高版本**
 
-[下载 DMG 安装包](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.dmg) · [下载 ZIP 压缩包](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.zip) · [体验网页版演示](https://akariyuechan.github.io/CheckSub/) · [查看更新日志](CHANGELOG.md)
+[下载 DMG 安装包](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/CheckSub-1.3.1-macOS-arm64.dmg) · [下载 ZIP 压缩包](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/CheckSub-1.3.1-macOS-arm64.zip) · [体验网页版演示](https://akariyuechan.github.io/CheckSub/) · [查看更新日志](CHANGELOG.md)
+
+**1.3.1 更新**　桌面小组件会提前准备今天及随后七天的排期，跨月也能按日更新。原位覆盖安装时，macOS 可以在原来的位置刷新小组件。
 
 ## 界面语言
 
@@ -16,13 +18,13 @@ CheckSub 是一款把订阅账本保存在 Mac 本机的应用。打开「纵览
 
 打开 DMG，把 **CheckSub** 拖到 **Applications（应用程序）**，推出磁盘映像，再从「应用程序」启动。ZIP 内含同一款应用。本版使用本地临时签名（ad-hoc），未经过 Apple 公证。
 
-要校验下载文件，将 DMG、ZIP 和校验文件放在同一目录，在该目录运行下方命令。[下载 SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/SHA256SUMS)
+要校验下载文件，将 DMG、ZIP 和校验文件放在同一目录，在该目录运行下方命令。[下载 SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/SHA256SUMS)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 ```
 
-从 1.1.0 或 1.2.0 升级后，新版会继续使用原来的账本，应用标识和账本格式保持兼容。如果你使用的是 1.0.x，并希望保留回退到旧版的选择，请在升级前用旧版导出一份 SQL 备份。
+从 1.1.0、1.2.0 或 1.3.0 升级后，新版会继续使用原来的账本，应用标识和账本格式保持兼容。如果你使用的是 1.0.x，并希望保留回退到旧版的选择，请在升级前用旧版导出一份 SQL 备份。
 
 ## 查看和管理每月订阅
 
@@ -65,6 +67,10 @@ shasum -a 256 -c SHA256SUMS
 CheckSub 支持导入 v1 和 v2 格式，导出使用 v2，并保留跨设备识别日历事项的标识。若在旧版应用中改过订阅名称或首次扣款日，再导入其 v1 备份，该订阅可能会生成新的日历标识。
 
 ### 桌面小组件
+
+升级时请在「应用程序」中原位替换 CheckSub，推出 DMG，再打开已安装的应用。先把旧版移到废纸篓会中断系统对桌面小组件的识别。1.3.1 起，应用会在升级后重新登记并请求刷新。若桌面仍显示旧日期，请使用「账本 → 桌面小组件… → 重新同步」。如果 macOS 已经移除了桌面实例，可以从小组件图库重新添加。
+
+本地临时签名会随构建变化，旧版本的下载授权可能无法用于新版，即使系统设置中开关仍显示开启。遇到这种情况，可以退出 CheckSub，在终端运行 `tccutil reset SystemPolicyDownloadsFolder app.checksub.ledger`，然后从「应用程序」打开新版，在系统提示中允许访问「下载」。此命令只重置 CheckSub 的这一项权限。
 
 中号和大号小组件会列出从今天到本月底**即将扣费**或**即将到期**的订阅。小组件扩展随应用安装，位于 `CheckSub.app/Contents/PlugIns/`。使用本发行版时，打开 **账本 → 桌面小组件…**，点击「**开启本地小组件**」，再从 macOS 小组件图库添加 CheckSub。
 

@@ -165,6 +165,16 @@ enum NativeLedger {
             opened = true
             await refresh()
             publishWidgetLanguage()
+            #if os(macOS)
+            if testID == nil, !demo, localWidgetEnabled, WidgetSnapshot.usesDownloadsFolder,
+               let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String,
+               preferences.string(forKey: "widgetDownloadsApprovalBuild") != build {
+                do {
+                    try await confirmWidgetFolderAccess()
+                    if localWidgetEnabled { WidgetSnapshot.reload() }
+                } catch { issue = error.localizedDescription }
+            }
+            #endif
         } catch { issue = error.localizedDescription }
     }
 
@@ -181,7 +191,15 @@ enum NativeLedger {
             if issue != nil { issue = nil }
             if !demo && testID == nil && canPublishWidget {
                 do {
-                    try WidgetSnapshot.write(widgetRules(snapshot))
+                    let changed = try WidgetSnapshot.write(widgetRules(snapshot))
+                    #if os(macOS)
+                    let day = CivilDate.today().iso
+                    let key = "widgetLastRefreshDay"
+                    if preferences.string(forKey: key) != day {
+                        if !changed { WidgetSnapshot.reload() }
+                        preferences.set(day, forKey: key)
+                    }
+                    #endif
                 } catch { issue = L10n.text("Couldn’t update widget data: ", "无法更新小组件资料：") + error.localizedDescription }
             }
             rateCheck?.cancel()
@@ -220,11 +238,30 @@ enum NativeLedger {
         return try await MonthCalendarExporter.shared.add(days, month: month)
     }
 
-    func setLocalWidgetEnabled(_ enabled: Bool) throws {
-        guard WidgetSnapshot.usesDownloadsFolder, let snapshot = dashboard, !demo, testID == nil else {
+    private func confirmWidgetFolderAccess() async throws {
+        // An app-created file may be readable by its creator while TCC denies its widget.
+        // Open the folder in the foreground app to request the shared TCC grant. Never list its files.
+        let allowed = await Task.detached(priority: .userInitiated) {
+            guard let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
+                  let directory = opendir(url.path) else { return false }
+            closedir(directory)
+            return true
+        }.value
+        guard allowed else {
+            throw LocalIssue(L10n.text("Allow CheckSub to access Downloads in Privacy & Security → Files and Folders, then choose Sync Again.",
+                                       "请在「隐私与安全性 → 文件与文件夹」允许 CheckSub 访问下载文件夹，然后点击「重新同步」。"))
+        }
+        preferences.set(Bundle.main.infoDictionary?["CFBundleVersion"], forKey: "widgetDownloadsApprovalBuild")
+    }
+
+    func setLocalWidgetEnabled(_ enabled: Bool) async throws {
+        guard WidgetSnapshot.usesDownloadsFolder, !demo, testID == nil, dashboard != nil else {
             throw LocalIssue(L10n.text("Set up the desktop widget from your own ledger.", "请在本机账本中设置桌面小组件。"))
         }
         if enabled {
+            try await confirmWidgetFolderAccess()
+            guard let snapshot = dashboard, !demo else { throw LocalIssue(L10n.text("Open your ledger first.", "请先打开本机账本。")) }
+            MacWidgetRegistration.refresh(force: true)
             if try !WidgetSnapshot.write(widgetRules(snapshot)) { WidgetSnapshot.reload() }
         } else {
             try WidgetSnapshot.removeLocalSnapshot()

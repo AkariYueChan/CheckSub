@@ -4,9 +4,11 @@
 
 CheckSub is a local subscription ledger for macOS. See what is due each month, which card or wallet will be charged, and what it all costs in one display currency. The same Mac app includes English and Simplified Chinese.
 
-**Version 1.3.0 · Apple Silicon · macOS 26 or later**
+**Version 1.3.1 · Build 16 · Apple Silicon · macOS 26 or later**
 
-[Download the drag-to-install DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.dmg) · [Download ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/CheckSub-1.3.0-macOS-arm64.zip) · [Try the interactive demo](https://akariyuechan.github.io/CheckSub/) · [Release notes](CHANGELOG.md)
+[Download the drag-to-install DMG](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/CheckSub-1.3.1-macOS-arm64.dmg) · [Download ZIP](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/CheckSub-1.3.1-macOS-arm64.zip) · [Try the interactive demo](https://akariyuechan.github.io/CheckSub/) · [Release notes](CHANGELOG.md)
+
+**New in 1.3.1.** Desktop widgets now prepare entries for today and the next seven days, including across month boundaries. In-place updates allow macOS to refresh the widget in its existing position.
 
 ## Language · 界面语言
 
@@ -14,13 +16,13 @@ CheckSub starts in your preferred supported macOS language. Open **CheckSub → 
 
 ## Install
 
-Open the DMG, drag **CheckSub** onto **Applications**, eject the image, and launch the app from Applications. The ZIP contains the same app. This release is ad-hoc signed and has not been notarized with Apple Developer ID. To verify downloads, place the DMG, ZIP, and [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.0/SHA256SUMS) in one directory and run:
+Open the DMG, drag **CheckSub** onto **Applications**, eject the image, and launch the app from Applications. The ZIP contains the same app. This release is ad-hoc signed and has not been notarized with Apple Developer ID. To verify downloads, place the DMG, ZIP, and [SHA256SUMS](https://github.com/AkariYueChan/CheckSub/releases/download/v1.3.1/SHA256SUMS) in one directory and run:
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 ```
 
-Upgrading from 1.1.0 or 1.2.0 keeps the same application identifier and ledger format. If you still use 1.0.x and want the option to go back, export a SQL backup from your old version before upgrading.
+Upgrading from 1.1.0, 1.2.0, or 1.3.0 keeps the same application identifier and ledger format. If you still use 1.0.x and want the option to go back, export a SQL backup from your old version before upgrading.
 
 ## A month in CheckSub
 
@@ -61,6 +63,10 @@ CheckSub creates one all-day event per subscription per day, combining charges, 
 Export SQL from All Subscriptions to keep a backup or share it through AirDrop. To import, choose a backup file and confirm the replacement. CheckSub validates the backup before replacing the local ledger. The app reads v1 and v2 backups and writes v2, including the calendar identifiers used across devices. Backups contain personal ledger details in plain text. A v1 backup edited in an older app before reimport may generate a different calendar identifier if a subscription name or first charge date changed.
 
 ### Desktop widgets
+
+When upgrading, replace CheckSub in Applications in place, eject the DMG, then open the installed app. Moving the old app to the Trash first can break the link to its desktop widgets. Starting in 1.3.1, CheckSub renews its registration after an upgrade and requests fresh content. If a widget still shows an old date, choose **Ledger → Desktop Widget… → Sync Again**. If macOS already removed the widget, add it again from the widget gallery.
+
+With ad-hoc signing, a new build can invalidate Downloads consent even when the switch still looks enabled. If this happens, quit CheckSub, run `tccutil reset SystemPolicyDownloadsFolder app.checksub.ledger` in Terminal, then open the installed app and allow Downloads access when macOS asks. This resets only that permission for CheckSub.
 
 Medium and large desktop widgets show upcoming charges and expirations through the end of the month. The extension is included in `CheckSub.app/Contents/PlugIns/`. For this ad-hoc build, open **Ledger → Desktop Widget…**, click **Turn On Local Widget**, then add CheckSub from the macOS widget gallery. The snapshot in `~/Downloads/CheckSub Widget/upcoming-v1.json` contains subscription names and schedule rules. Disabling sharing clears the snapshot.
 

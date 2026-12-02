@@ -1,6 +1,7 @@
 #if os(macOS)
 import SwiftUI
 import AppKit
+import CoreServices
 
 // MARK: - 菜单与视图之间的通知
 extension Notification.Name {
@@ -42,7 +43,31 @@ extension View {
 
 }
 
+enum MacWidgetRegistration {
+    // A mounted installer or a developer build must never claim the installed widget.
+    @discardableResult
+    static func refresh(force: Bool = false) -> Bool {
+        let app = Bundle.main
+        let url = app.bundleURL.resolvingSymlinksInPath()
+        let installed = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        let isInstalled = installed.contains { directory in
+            url.path.hasPrefix(directory.resolvingSymlinksInPath().path + "/")
+        }
+        guard isInstalled, let build = app.infoDictionary?["CFBundleVersion"] as? String else { return false }
+        let key = "widgetRegisteredInstall"
+        let installation = build + "|" + url.path
+        guard force || UserDefaults.standard.string(forKey: key) != installation,
+              LSRegisterURL(url as CFURL, true) == noErr else { return false }
+        UserDefaults.standard.set(installation, forKey: key)
+        return true
+    }
+}
+
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if MacWidgetRegistration.refresh() { WidgetSnapshot.reload() }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     /// ⌘Q 时先由 MacAutosave 提交仍在编辑中的有效输入，再决定是否退出。
@@ -375,6 +400,7 @@ struct MacWidgetSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var result: Result<Bool, Error>?
     @State private var confirmOff = false
+    @State private var updating = false
 
     var body: some View {
         let enabled = store.localWidgetEnabled
@@ -428,6 +454,7 @@ struct MacWidgetSheet: View {
         }
         .padding(24)
         .frame(width: 480)
+        .disabled(updating)
         .confirmationDialog(L10n.text("Turn Off and Clear Widget Data?", "关闭并清除小组件数据？"), isPresented: $confirmOff, titleVisibility: .visible) {
             Button(L10n.text("Turn Off and Clear", "关闭并清除"), role: .destructive) { set(false) }
             Button(L10n.text("Keep", "保留"), role: .cancel) {}
@@ -452,10 +479,15 @@ struct MacWidgetSheet: View {
     }
 
     private func set(_ on: Bool) {
-        do {
-            try store.setLocalWidgetEnabled(on)
-            result = .success(on)
-        } catch { result = .failure(error) }
+        guard !updating else { return }
+        updating = true
+        Task {
+            defer { updating = false }
+            do {
+                try await store.setLocalWidgetEnabled(on)
+                result = .success(on)
+            } catch { result = .failure(error) }
+        }
     }
 }
 

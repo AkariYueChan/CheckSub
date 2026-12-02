@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 · 2026-12-03 · Build 16
+
+### 简体中文
+
+- 修复桌面小组件在月末停留在旧日期的问题。组件会准备今天和随后七天的排期，每天向 macOS 请求新时间线。
+- 在「应用程序」中原位替换 CheckSub 时，旧的小组件进程会退出，由 macOS 在已有位置加载新版。若仍显示旧日期，可在「账本 → 桌面小组件…」点击「重新同步」。
+- 本地小组件改由前台应用请求「下载」文件夹权限。临时签名随构建变化，升级后 macOS 可能再次询问是否允许访问。
+
+### English
+
+- Fixed desktop widgets getting stuck at a month boundary. They prepare entries for today and the next seven days and request a fresh timeline daily.
+- When CheckSub is replaced in place in Applications, the old widget process exits so macOS can load the new version in the existing desktop position. If the date is still stale, choose **Ledger → Desktop Widget… → Sync Again**.
+- The foreground app now requests Downloads access for local widget sharing. Because this build is ad-hoc signed, macOS may ask for permission again after an upgrade.
+
 ## 1.3.0 · 2026-11-29 · Build 14
 
 - One Mac app now supports English and Simplified Chinese. It follows macOS by default and remembers a manual choice in Settings.

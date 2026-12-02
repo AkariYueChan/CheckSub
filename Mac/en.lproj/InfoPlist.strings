@@ -1,1 +1,2 @@
 "NSCalendarsFullAccessUsageDescription" = "Add subscription events for the selected month to your default calendar and check for existing CheckSub events to avoid duplicates.";
+"NSDownloadsFolderUsageDescription" = "Allow CheckSub and its desktop widget to share subscription names and dates in the CheckSub Widget folder in Downloads.";
